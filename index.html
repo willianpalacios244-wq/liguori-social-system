@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Liguori Social System</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="claude:search" content="An interactive 3D solar system of a publisher's social media plan. The publisher is the sun. Five product planets (Journey of Faith, Redacamy, I Love Being Catholic, Managing Scrupulosity, Redemptio) and two ringed calendar planets circle it on beams of light. Every product carries nine satellites, one for each platform plus a Content calendar; the sun carries the same nine as little planets. Tapping a planet opens its seven-part plan. The Production Calendar holds posting times for every planet and platform; the Content Calendar holds when things will be made.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clear, hopeful briefing for the team and the boss
+   IDEA: a planetarium orrery; Liguori is the sun, its products and two calendars are planets tied to it by beams of light, the platforms are satellites (little planets around the sun)
+   PICTURE: full-screen 3D system: shaded planets with weather and craters, spacecraft satellites, nebula sky
+   COLOUR and TYPE: deep space with a warm gold sun, one colour per planet and per platform; Space Grotesk + Inter
+   LAYOUT: wide orbit and a floating glass panel on computers; tall orbit and a bottom sheet on phones */
+:root{color-scheme:dark;--bg:#02030a;--ink:#eef2ff;--dim:#a3aed0;--gold:#ffc24a;--line:rgba(160,185,255,.16)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:background .2s,border-color .2s,transform .15s,color .2s}
+button:hover{background:rgba(255,255,255,.07)}button:active{transform:scale(.97)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.empty{color:var(--dim);font-size:14px;font-style:italic;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#scene{position:fixed;inset:0}
+#scene canvas{display:block;touch-action:none;cursor:grab;outline:0}
+#scene canvas:active{cursor:grabbing}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.lb{position:absolute;left:0;top:0;will-change:transform;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;font:600 13px Inter,sans-serif;padding:4px 11px 4px 9px;border-radius:99px;background:rgba(5,8,22,.66);border:1px solid var(--line);pointer-events:auto;cursor:pointer;user-select:none;transition:opacity .35s,background .2s,border-color .2s,box-shadow .2s}
+.lb i{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor}
+.lb:hover,.lb.hov{background:rgba(24,34,80,.9);border-color:currentColor}
+.lb.on{border-color:currentColor;box-shadow:0 0 18px -4px currentColor}
+.lb.sun{font:700 14px "Space Grotesk",sans-serif;color:var(--gold);border-color:rgba(255,194,74,.45)}
+.lb.sat{font-weight:500;padding:2px 9px}
+.lb em{display:inline-flex;align-items:center;gap:3px;font-style:normal;font-weight:700;padding:0 6px 0 4px;margin:0 -5px 0 1px;border-radius:99px;background:currentColor}
+.lb em[hidden]{display:none}
+.lb em svg{width:12px;height:12px;color:#06101f}.lb em span{color:#06101f}
+.lb.sat span{color:var(--ink)}
+.lb.sat b{display:none;font-weight:700;color:var(--ink)}
+.lb.hide:not(.peek){display:none}
+.lb:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.lb.dim{opacity:.2}
+.lb.occ{opacity:0;pointer-events:none}
+body>header{position:fixed;z-index:3;left:22px;top:18px;max-width:min(500px,calc(100% - 44px));pointer-events:none;transition:opacity .5s}
+h1{font:700 clamp(24px,3.1vw,40px)/1.05 "Space Grotesk",sans-serif;margin:0 0 8px;text-wrap:balance;background:linear-gradient(90deg,#fff 45%,#ffd38a);-webkit-background-clip:text;background-clip:text;color:transparent}
+body>header p{display:none;margin:0;color:var(--dim);font-size:13px;max-width:250px;transition:opacity .6s}
+#hint{position:fixed;z-index:3;left:22px;bottom:18px;max-width:440px;margin:0;color:var(--dim);font-size:14px;pointer-events:none;transition:opacity .5s}
+body.sel #hint,body.cal-open #hint{opacity:0}
+#back{position:fixed;z-index:4;left:18px;bottom:18px;background:rgba(8,12,32,.74)}
+#back[hidden]{display:none}
+#lead{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;opacity:0;transition:opacity .45s;overflow:visible}
+#lead.on{opacity:1}
+body.cal-open #lead{opacity:0}
+#lead path,#lead circle,#lead line{fill:none;stroke:var(--pc,#fff);vector-effect:non-scaling-stroke}
+#leadP{stroke-width:1.3;stroke-dasharray:3 5;opacity:.75;animation:flow 1.1s linear infinite}
+#leadD{fill:var(--pc,#fff)!important;stroke:none!important}
+@keyframes flow{to{stroke-dashoffset:-16}}
+#ret circle{stroke-width:1.4;stroke-dasharray:14 9;opacity:.9}
+#ret line{stroke-width:1.6;opacity:.9}
+#retS{transform-box:fill-box;transform-origin:center;animation:spin 9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-height:480px){#hint{display:none}h1{font-size:22px}.lb.sat{padding:2px 9px 2px 7px}.lb.sat span{display:none}.lb.sat b{display:inline}}
+@media(max-width:760px){
+ body>header{left:14px;top:12px;max-width:calc(100% - 132px)}
+ h1{font-size:21px;margin-bottom:5px}
+ body>header p{display:block}
+ #hint{display:none}
+ body.touched>header p{opacity:0}
+ body.sel>header{opacity:0}
+ .lb.sat{padding:2px 9px 2px 7px}.lb.sat span{display:none}.lb.sat b{display:inline}
+ #back{left:auto;right:12px;top:12px;bottom:auto;min-height:38px;padding:0 12px;font-size:13px}
+}
+</style>
+<div id="scene"></div>
+<div id="labels"></div>
+<svg id="lead" aria-hidden="true"><path id="leadP"/><circle id="leadD" r="3"/><g id="ret"><g id="retS"><circle r="1"/></g><line x1="1.18" y1="0" x2="1.42" y2="0"/><line x1="-1.18" y1="0" x2="-1.42" y2="0"/><line x1="0" y1="1.18" x2="0" y2="1.42"/><line x1="0" y1="-1.18" x2="0" y2="-1.42"/></g></svg>
+<header>
+  <h1>Liguori Publications social media system</h1>
+  <p>Tap a planet or a satellite. Drag to turn, pinch to zoom.</p>
+</header>
+<p id="hint">Big circles are planets, small ones are their satellites, and the sun has little planets of its own. Tap any of them to open it. Drag to turn, scroll to zoom.</p>
+
+<style>
+aside{position:fixed;z-index:6;right:16px;top:16px;pointer-events:none}
+#panel{--pc:#fff;position:relative;display:none;flex-direction:column;width:var(--pw,330px);max-width:calc(100vw - 32px);height:var(--ph,auto);max-height:calc(100vh - 32px);pointer-events:auto;border-radius:20px;overflow:hidden;
+ background:linear-gradient(165deg,rgba(28,36,78,.8),rgba(7,10,26,.9));border:1px solid rgba(160,185,255,.2);
+ box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03) inset,0 0 70px -24px var(--pc);
+ backdrop-filter:blur(16px) saturate(1.3);transform-origin:100% 0}
+#panel.show{display:flex;animation:pin .5s cubic-bezier(.2,.9,.2,1.08) both}
+#panel.out{display:flex;animation:pout .22s ease both;pointer-events:none}
+#panel.drag{user-select:none}
+#panel.min{height:auto!important}
+@keyframes pin{from{opacity:0;transform:translate3d(30px,-8px,0) scale(.93)}}
+@keyframes pout{to{opacity:0;transform:translate3d(22px,0,0) scale(.97)}}
+#panel::before{content:"";position:absolute;left:0;top:0;height:3px;width:100%;background:linear-gradient(90deg,transparent,var(--pc) 30%,var(--pc) 70%,transparent);animation:bar .9s .12s cubic-bezier(.2,.8,.2,1) both;pointer-events:none}
+@keyframes bar{from{transform:scaleX(0);opacity:0}}
+.ph{display:flex;align-items:center;gap:12px;padding:15px 10px 11px 16px;flex:none}
+.orb{flex:none;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.7),transparent 42%),radial-gradient(circle at 72% 78%,rgba(0,0,0,.6),transparent 62%),var(--pc);box-shadow:0 0 20px -3px var(--pc);animation:orb .6s .1s cubic-bezier(.2,.9,.2,1.2) both}
+.orb.sat{display:grid;place-items:center;background:rgba(255,255,255,.07);box-shadow:0 0 0 1.5px var(--pc) inset,0 0 18px -6px var(--pc);color:var(--pc)}
+@keyframes orb{from{transform:scale(.4) rotate(-40deg);opacity:0}}
+.ph .t{flex:1}
+.ph h2{font:700 20px/1.12 "Space Grotesk",sans-serif;margin:0;overflow-wrap:anywhere}
+.ph .k{font-size:13px;color:var(--dim);margin-top:2px}
+.ib{flex:none;width:36px;height:36px;min-height:36px;padding:0;justify-content:center;border-radius:10px;border-color:transparent;color:var(--dim)}
+.ib:hover{color:var(--ink);background:rgba(255,255,255,.1)}
+.ib svg{width:16px;height:16px}
+.pb{display:grid;grid-template-rows:1fr;flex:1 1 auto;min-height:0;transition:grid-template-rows .36s cubic-bezier(.2,.8,.2,1)}
+#panel.min .pb{grid-template-rows:0fr}
+.pb>.in{min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.golink{display:flex;width:100%;justify-content:flex-start;text-align:left;margin-top:9px;min-height:40px;padding:4px 12px 4px 9px;font-size:13.5px;border-color:var(--pc);background:rgba(255,255,255,.04)}
+.golink svg{flex:none;width:17px;height:17px;color:var(--pc)}
+.golink+.golink{margin-top:6px}
+.tabs2{position:relative;flex:none;display:grid;grid-template-columns:1fr 1fr;margin:0 12px 8px;padding:3px;border-radius:12px;background:rgba(255,255,255,.06)}
+.tabs2 button{position:relative;z-index:1;min-height:36px;border:0;justify-content:center;font-size:13.5px;color:var(--dim);background:none;border-radius:9px}
+.tabs2 button:hover{background:none;color:var(--ink)}
+.tabs2 button[aria-selected=true]{color:#fff}
+.tabs2 button i{font-style:normal;font-size:13px;min-width:20px;padding:0 6px;border-radius:99px;background:rgba(255,255,255,.12)}
+.tabs2 .th{position:absolute;z-index:0;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:9px;background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.08));box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 8px 18px -10px var(--pc);transition:transform .38s cubic-bezier(.2,.9,.2,1.06)}
+.tabs2[data-tab=acc] .th{transform:translateX(100%)}
+.sc{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:2px 12px 16px;scrollbar-width:thin;scrollbar-color:rgba(160,185,255,.28) transparent}
+.sc.anim>*{animation:rin .42s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*30ms + 70ms)}
+@keyframes rin{from{opacity:0;transform:translateY(9px)}}
+.q{width:100%;display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:9px;text-align:left;min-height:44px;padding:6px 10px;border:0;border-radius:12px;background:transparent}
+.q .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 13px "Space Grotesk",sans-serif;color:var(--pc);box-shadow:0 0 0 1.2px var(--pc) inset;transition:background .25s,color .25s}
+.q b{font-weight:600;font-size:14.5px}.q small{font-weight:400;color:var(--dim);font-size:13px;margin-left:4px}
+.ch{flex:none;color:var(--dim);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.q[aria-expanded=true]{background:rgba(255,255,255,.08)}
+.q[aria-expanded=true] .n{background:var(--pc);color:#06101f}
+.q[aria-expanded=true] .ch{transform:rotate(90deg)}
+.ans{display:grid;grid-template-rows:0fr;transition:grid-template-rows .34s cubic-bezier(.2,.8,.2,1)}
+.ans.open{grid-template-rows:1fr}
+.ans>div{overflow:hidden}
+.ans p{margin:4px 0 8px 44px;padding:10px 12px;font-size:14.5px;line-height:1.45;border-radius:4px 12px 12px 12px;background:rgba(255,255,255,.055);border-left:2px solid var(--pc)}
+.acc{width:100%;display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center;text-align:left;min-height:54px;padding:8px 10px;border-radius:13px;border:1px solid transparent;background:rgba(255,255,255,.045);margin-bottom:6px}
+.acc:hover{border-color:var(--sc,var(--pc));background:rgba(255,255,255,.09)}
+.acc .si{color:var(--sc,var(--pc))}.acc .si em{background:var(--sc,var(--pc))}
+.acc:hover .ch{transform:translateX(3px)}
+.si{position:relative;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.07);color:var(--pc)}
+.si em{position:absolute;right:-5px;top:-5px;min-width:19px;height:19px;padding:0 4px;border-radius:10px;background:var(--pc);color:#06101f;font:700 13px/19px Inter,sans-serif;text-align:center}
+.acc b{display:block;font-size:14.5px}.acc small{display:block;font-weight:400;font-size:13px;color:var(--dim)}
+.row{padding:11px 13px;border-radius:13px;background:rgba(255,255,255,.055);margin-bottom:7px;font-size:15px}
+.row small{display:block;font-size:13px;color:var(--dim);font-weight:600;margin-bottom:2px}
+.lnk{width:100%;justify-content:flex-start;text-align:left;min-height:44px;margin-top:4px;padding-top:5px;padding-bottom:5px;background:rgba(255,255,255,.03)}
+.lnk .ch{transform:rotate(180deg)}
+.sample{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;background:rgba(255,194,74,.15);color:var(--gold);margin:10px 0 0 2px}
+.sample.src{background:rgba(140,170,255,.14);color:var(--dim);font-weight:500}
+.edge{position:absolute;z-index:3;left:0;top:22px;bottom:30px;width:9px;cursor:ew-resize;touch-action:none}
+.edge::after{content:"";position:absolute;left:3px;top:50%;width:3px;height:34px;margin-top:-17px;border-radius:3px;background:rgba(255,255,255,.22);opacity:0;transition:opacity .2s}
+.edge:hover::after,#panel.drag .edge::after{opacity:1}
+.grip{position:absolute;z-index:3;left:0;bottom:0;width:30px;height:30px;display:grid;place-items:center;cursor:nesw-resize;touch-action:none;color:var(--dim);opacity:.7;transition:opacity .2s,color .2s}
+.grip:hover{opacity:1;color:var(--ink)}
+#panel.min .grip,#panel.min .edge{display:none}
+.grab{display:none}
+@media(max-width:760px){
+ aside{left:0;right:0;top:auto;bottom:0}
+ #panel{width:auto!important;max-width:none;height:var(--sh,360px)!important;max-height:92vh;border-radius:22px 22px 0 0;border-bottom:0;transform-origin:50% 100%;padding-bottom:env(safe-area-inset-bottom);background:linear-gradient(165deg,rgba(28,36,78,.94),rgba(7,10,26,.97));backdrop-filter:none}
+ #panel.show{animation:sin .5s cubic-bezier(.2,.9,.2,1.03) both}
+ #panel.out{animation:sout .25s ease both}
+ #panel.min{height:auto!important}
+ #panel:not(.drag){transition:height .32s cubic-bezier(.2,.8,.2,1)}
+ .grab{display:block;flex:none;height:20px;position:relative;touch-action:none;cursor:grab}
+ .grab::after{content:"";position:absolute;left:50%;top:8px;width:44px;height:5px;margin-left:-22px;border-radius:9px;background:rgba(255,255,255,.38)}
+ .ph{padding-top:4px;touch-action:none}
+ .grip,.edge{display:none}
+}
+@keyframes sin{from{transform:translate3d(0,100%,0)}}
+@keyframes sout{to{transform:translate3d(0,100%,0)}}
+</style>
+<aside><section id="panel" aria-live="polite"></section></aside>
+<button id="back" hidden>← Full system</button>
+
+<style>
+/* ===== Calendar screen: same night sky, glass panels; orange for the Production Calendar, blue for the Content Calendar ===== */
+body{--cc:#ff8c42;--ccr:255,140,66;--cc2:#ffb35c}
+body>header,#labels,aside,#back{transition:opacity .5s ease}
+body.cal-open>header,body.cal-open #labels,body.cal-open aside,body.cal-open #back{opacity:0;pointer-events:none}
+#calScreen{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;gap:14px;padding:clamp(12px,2.2vw,28px);
+ background:radial-gradient(1200px 700px at 85% 110%,rgba(var(--ccr),.22),transparent 60%),radial-gradient(900px 600px at 0% -10%,rgba(56,120,255,.18),transparent 60%),rgba(4,7,18,.62);
+ backdrop-filter:blur(3px);opacity:0;visibility:hidden;transform:scale(1.04);transition:opacity .6s cubic-bezier(.2,.8,.2,1),transform .6s cubic-bezier(.2,.8,.2,1),visibility 0s .6s;overflow:auto}
+#calScreen.open{opacity:1;visibility:visible;transform:none;transition:opacity .6s cubic-bezier(.2,.8,.2,1),transform .6s cubic-bezier(.2,.8,.2,1)}
+.glass{background:linear-gradient(160deg,rgba(30,40,80,.55),rgba(10,14,32,.7));border:1px solid rgba(140,170,255,.18);border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,.03) inset,0 20px 60px rgba(0,0,0,.45);backdrop-filter:blur(10px)}
+.cs-top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:12px 16px}
+.cs-title{flex:1 1 220px}
+.cs-title h2{font:700 clamp(24px,3vw,34px)/1.05 "Space Grotesk",sans-serif;margin:0;background:linear-gradient(90deg,#fff,var(--cc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.cs-title p{margin:2px 0 0;font-size:13px;color:var(--dim)}
+.cs-nav{display:flex;align-items:center;gap:6px}
+.cs-nav span{font:700 18px "Space Grotesk",sans-serif;min-width:170px;text-align:center}
+.cs-btn{border-color:rgba(140,170,255,.25);background:rgba(255,255,255,.04);transition:background .2s,border-color .2s,transform .15s}
+.cs-btn:hover{background:rgba(var(--ccr),.16);border-color:var(--cc)}
+.cs-btn:active{transform:scale(.96)}
+.cs-main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:14px;flex:1;min-height:0}
+.cs-month{padding:14px;display:flex;flex-direction:column;gap:8px}
+.cs-wd,.cs-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cs-wd div{font:600 12px Inter;color:var(--dim);text-align:center;letter-spacing:.04em}
+.cs-grid{flex:1;grid-auto-rows:minmax(84px,1fr)}
+.cd{position:relative;text-align:left;align-items:stretch;flex-direction:column;justify-content:flex-start;gap:4px;padding:7px;border-radius:12px;min-height:84px;
+ border:1px solid rgba(140,170,255,.14);background:rgba(255,255,255,.025);font:600 13px Inter;color:var(--ink);overflow:hidden;
+ transition:transform .2s cubic-bezier(.2,.8,.2,1),border-color .2s,background .2s,box-shadow .25s;animation:cin .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes cin{from{opacity:0;transform:translateY(8px) scale(.97)}}
+.cd:hover{transform:translateY(-2px);border-color:rgba(var(--ccr),.6);background:rgba(var(--ccr),.07)}
+.cd .n{font:700 16px "Space Grotesk",sans-serif}
+.cd.out{opacity:.32}
+.cd.today .n{color:#7fe3ff;text-shadow:0 0 12px #38d6ff}
+.cd.today{border-color:rgba(56,214,255,.6)}
+.cd.on{border-color:var(--cc);background:rgba(var(--ccr),.14);box-shadow:0 0 0 1px var(--cc) inset,0 0 24px rgba(var(--ccr),.45)}
+.cd.imp::after{content:"";position:absolute;inset:0;border-radius:12px;box-shadow:0 0 0 1px rgba(255,194,74,.55) inset;pointer-events:none}
+.cd .im{font-size:11px;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd .pc{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd .pc i,.lg i{width:7px;height:7px;border-radius:50%;flex:none;box-shadow:0 0 8px currentColor}
+.cd .more{font-size:11px;color:var(--dim)}
+.lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--dim);padding-top:4px}
+.lg span{display:inline-flex;align-items:center;gap:6px}
+.lg b{color:var(--gold);font-size:13px;line-height:1}
+.cs-day{padding:16px;display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+.cs-day h3{font:700 21px/1.15 "Space Grotesk",sans-serif;margin:0}
+.sec{font:600 12px Inter;color:var(--dim);margin:0 0 6px;letter-spacing:.03em}
+.imps{display:grid;gap:6px}
+.it{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);animation:cin .35s cubic-bezier(.2,.8,.2,1) both}
+.it.gold{background:linear-gradient(90deg,rgba(255,194,74,.18),rgba(255,194,74,.04));border:1px solid rgba(255,194,74,.35)}
+.it .ti{font-size:15px;overflow-wrap:anywhere}.it .tm{font-size:12px;color:var(--dim)}
+.del{min-height:36px;min-width:36px;padding:0;justify-content:center;font-size:18px;border-color:transparent;transition:background .2s,color .2s}
+.del:hover{background:rgba(255,80,80,.18);color:#ff9a9a}
+.tl{display:grid;border-radius:12px;border:1px solid rgba(140,170,255,.12);overflow:hidden}
+.hr{display:grid;grid-template-columns:64px 1fr;min-height:40px;border-top:1px solid rgba(140,170,255,.08);cursor:pointer;transition:background .2s}
+.hr:first-child{border-top:0}
+.hr:hover{background:rgba(56,214,255,.07)}
+.hr .h{font:600 12px Inter;color:var(--dim);padding:10px 8px;text-align:right;border-right:1px solid rgba(140,170,255,.08)}
+.hr .slot{display:flex;flex-wrap:wrap;gap:4px;padding:5px 6px;align-items:center}
+.post{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:3px 4px 3px 10px;border-radius:99px;color:#061022;animation:cin .35s cubic-bezier(.2,.8,.2,1) both;max-width:100%}
+.post span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.post .del{min-height:26px;min-width:26px;font-size:15px;color:#061022;border-radius:99px}
+.hr .add{font-size:12px;color:var(--dim);opacity:0;transition:opacity .2s}.hr:hover .add{opacity:1}
+.seg{display:grid;grid-template-columns:1fr 1fr;padding:4px;gap:4px;border-radius:12px;background:rgba(255,255,255,.05);position:relative}
+.seg button{border:0;min-height:40px;justify-content:center;transition:background .25s,color .25s}
+.seg button[aria-pressed=true]{background:var(--cc);color:#06101f}
+.seg button.imp[aria-pressed=true]{background:var(--gold)}
+#addF{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#addF .full{grid-column:1/-1}
+#addF input,#addF select{font:16px Inter;min-height:46px;padding:0 12px;border-radius:12px;border:1px solid rgba(140,170,255,.22);background:rgba(255,255,255,.05);color:var(--ink);transition:border-color .2s,box-shadow .2s}
+#addF input:focus,#addF select:focus{outline:0;border-color:var(--cc);box-shadow:0 0 0 3px rgba(var(--ccr),.25)}
+#addF select option{color:#071022}
+#addF .go{justify-content:center;border:0;background:linear-gradient(90deg,var(--cc),var(--cc2));color:#06101f;min-height:48px;font-size:15px;transition:transform .15s,box-shadow .25s}
+#addF .go:hover{box-shadow:0 0 24px rgba(var(--ccr),.55)}#addF .go:active{transform:scale(.98)}
+#addF.important .postonly{display:none}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;z-index:30;padding:10px 16px;border-radius:99px;background:rgba(20,28,60,.92);border:1px solid rgba(var(--ccr),.5);font-size:14px;transition:opacity .3s,transform .3s;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.cd .dots{display:flex;flex-direction:column;gap:3px;min-width:0}.cd .impdot{display:none}
+
+#csBack{gap:8px}
+.cs-sw{display:flex;gap:8px;overflow-x:auto;flex:none;padding:2px 2px 4px;margin:-4px 0 -2px;scrollbar-width:none}
+.cs-sw::-webkit-scrollbar{display:none}
+.cs-sw button{flex:none;min-height:40px;border-radius:99px;padding:0 13px 0 11px;font-size:14px;gap:7px;background:rgba(12,16,36,.74);border-color:rgba(140,170,255,.22);transition:background .25s,color .25s,border-color .2s,box-shadow .3s,transform .15s}
+.cs-sw button i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+.cs-sw button em{font-style:normal;font-size:13px;min-width:21px;padding:0 6px;border-radius:99px;background:rgba(255,255,255,.13);text-align:center}
+.cs-sw button:hover{border-color:var(--c);background:rgba(24,30,60,.85)}
+.cs-sw button[aria-pressed=true]{background:var(--c);color:#06101f;border-color:transparent;box-shadow:0 0 26px -6px var(--c)}
+.cs-sw button[aria-pressed=true] i{background:#06101f;box-shadow:none}
+.cs-sw button[aria-pressed=true] em{background:rgba(0,0,0,.18)}
+.lg .plan{flex-basis:100%;font-size:13px;color:var(--dim)}
+.it .tg{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--dim);margin-left:8px;white-space:nowrap}
+.it .tg i{width:7px;height:7px;border-radius:50%}
+#addF.kc #fTime{display:none}
+#addF.kc #fP{grid-column:1/-1}
+/* a fixed choice: the calendar is narrowed to one planet (or platform), so new dates can only go there */
+#addF select:disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink);border-style:dashed;border-color:rgba(var(--ccr),.55);background:rgba(var(--ccr),.1);appearance:none;-webkit-appearance:none;cursor:default}
+#addF select:invalid{color:var(--dim)}
+.cd .pc b{flex:none;width:3px;height:10px;border-radius:2px}
+#tlBox[hidden],#mkBox[hidden]{display:none}
+.cs-kind{flex:1 1 232px;max-width:300px}
+.cs-kind button{min-height:38px;font-size:13.5px}
+.lg button{min-height:34px;padding:0 11px 0 9px;border-radius:99px;font-size:12.5px;font-weight:500;gap:6px;color:var(--dim);border-color:rgba(140,170,255,.16)}
+.lg button[aria-pressed=true]{color:var(--ink);border-color:var(--cc);background:rgba(var(--ccr),.16)}
+.post small{font-weight:500;font-size:12px;opacity:.72}
+#mk .ti{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+#mk .ti>i{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 8px currentColor}
+#mk .tg{margin-left:0}
+@media(max-width:900px){.cs-main{grid-template-columns:minmax(0,1fr)}.cs-day{overflow:visible}}
+@media(max-width:600px){
+ .cs-grid{grid-auto-rows:minmax(54px,auto);gap:4px}.cs-wd{gap:4px}
+ .cd{min-height:54px;padding:5px;align-items:center}.cd .n{font-size:14px}
+ .cd .pc span,.cd .im,.cd .more,.cd .pc b{display:none}.cd .pc,.cd .impdot{display:inline-flex}
+ .cd .dots{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}
+ .cs-nav span{min-width:0;font-size:16px}.cs-nav{width:100%;justify-content:space-between}
+ .cs-top{gap:8px 10px;padding:10px 12px}
+ #csBack{min-width:44px;padding:0 12px}#csBackT{display:none}
+ .cs-title{flex:1 1 150px}.cs-title h2{font-size:22px}
+ .cs-kind{max-width:none}
+}
+</style>
+<div id="calScreen" aria-hidden="true" role="dialog" aria-label="Production Calendar">
+  <div class="cs-top glass">
+    <button class="cs-btn" id="csBack" aria-label="Back"><span aria-hidden="true">←</span><span id="csBackT">Solar system</span></button>
+    <div class="cs-title"><h2 id="csH">Production Calendar</h2><p id="calStat">Loading saved items…</p></div>
+    <div class="cs-kind seg" role="group" aria-label="Choose the calendar">
+      <button type="button" id="kProd" aria-pressed="true">Production</button>
+      <button type="button" id="kCont" aria-pressed="false">Content</button>
+    </div>
+    <div class="cs-nav">
+      <button class="cs-btn" id="mPrev" aria-label="Previous month">‹</button>
+      <span id="mName"></span>
+      <button class="cs-btn" id="mNext" aria-label="Next month">›</button>
+      <button class="cs-btn" id="mToday">Today</button>
+    </div>
+  </div>
+  <div class="cs-sw" id="csSw" role="group" aria-label="Choose a planet"></div>
+  <div class="cs-main">
+    <section class="cs-month glass">
+      <div class="cs-wd"><div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div></div>
+      <div class="cs-grid" id="grid"></div>
+      <div class="lg" id="legend"></div>
+    </section>
+    <section class="cs-day glass">
+      <h3 id="dayH"></h3>
+      <div class="seg" role="group" aria-label="What to add">
+        <button type="button" id="tPost" aria-pressed="true">Posting time</button>
+        <button type="button" id="tImp" class="imp" aria-pressed="false">Important day</button>
+      </div>
+      <form id="addF" autocomplete="off">
+        <input class="full" id="fT" placeholder="Video or post name" required maxlength="140">
+        <select class="full" id="fO" aria-label="Planet this date is for" required></select>
+        <select class="postonly" id="fP" aria-label="Platform"></select>
+        <input class="postonly" type="time" id="fTime" aria-label="Posting time" step="900">
+        <button class="go full" type="submit" id="fGo">Add posting time</button>
+      </form>
+      <div><p class="sec">Important day</p><div class="imps" id="imps"></div></div>
+      <div id="tlBox"><p class="sec">Posting schedule · click an hour to plan a post</p><div class="tl" id="tl"></div></div>
+      <div id="mkBox" hidden><p class="sec">To make on this day</p><div class="imps" id="mk"></div></div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// ===== THE MAP =====
+// The sun is Liguori Publications. The big circles are planets: five products and two calendars.
+// The small circles are satellites: every product has one for each platform, plus its own Content calendar.
+// The sun carries the same nine, drawn as little planets of its own.
+// The sun's plan is real (from the Content Mapping document). Everything marked "sample" is placeholder text until that planet's real plan is in.
+// look: t = planet type (0 ocean world, 1 banded giant, 2 swirling giant, 3 cratered rock, 4 dark world with glowing veins)
+const QUESTIONS=[{k:"Who",t:"Audience"},{k:"Why",t:"Campaign purpose"},{k:"What",t:"Message"},{k:"Where",t:"Platform"},{k:"How",t:"Content type"},{k:"How many",t:"Content number"},{k:"When",t:"Content calendar"}];
+// satellites: one per platform (how / many are sample text).
+// mini: around the sun the same platforms are little planets instead of spacecraft (same look fields as a planet; r = its size, amb = how bright its night side stays)
+const PLATS=[
+ {name:"Facebook",color:0x1877f2,css:"#4b93ff",how:"Short videos, photo posts and event posts.",many:"5 posts a week.",
+  mini:{t:1,a:0x1456d8,b:0x6ea8ff,c:0xeef4ff,glow:0x6aa8ff,p1:9,p2:0,atm:1,rot:.3,ax:.2,r:.84,amb:.3}},
+ {name:"Instagram",color:0xe1306c,css:"#ff5c93",how:"Reels, carousel posts and Scripture verse graphics.",many:"4 Reels and 3 Stories a week.",
+  mini:{t:2,a:0xe1306c,b:0xfcaf45,c:0x833ab4,glow:0xff6fae,p1:0,p2:.7,atm:1,rot:.26,ax:.32,r:.8,amb:.3}},
+ {name:"X",color:0xd9dde8,css:"#d9dde8",how:"Short text posts with a link, and threads.",many:"1 post a day.",
+  mini:{t:3,a:0x7d8494,b:0xd9dde8,c:0x4b5060,glow:0xcfd6ff,p1:0,p2:0,bump:.2,atm:.3,rot:.2,ax:.1,r:.66,amb:.3}},
+ {name:"YouTube",color:0xff2a2a,css:"#ff4b4b",how:"Longer videos and Shorts.",many:"1 long video and 3 Shorts a week.",
+  mini:{t:4,a:0x2a0c0a,b:0x6a1a12,c:0xff3b1a,glow:0xff5a3a,p1:0,p2:0,bump:.16,atm:.8,rot:.22,ax:.22,r:.8,amb:.3}},
+ {name:"YouTube Community",color:0xff7a3d,css:"#ff9160",how:"Polls, updates and questions for subscribers.",many:"2 community posts a week.",
+  mini:{t:1,a:0xc2410c,b:0xffa366,c:0xfff1dc,glow:0xff9160,p1:19,p2:0,atm:1,rot:.34,ax:.4,r:.72,amb:.3}},
+ {name:"TikTok",color:0x25f4ee,css:"#3df0ea",how:"Short vertical videos.",many:"1 video a day.",
+  mini:{t:2,a:0x062a33,b:0x25f4ee,c:0xff3d6e,glow:0x3df0ea,p1:0,p2:.15,atm:1,rot:.3,ax:.15,r:.72,amb:.3}},
+ {name:"Website",color:0x8b6cff,css:"#a995ff",how:"Articles, product pages and course pages.",many:"2 new articles or pages a week.",
+  mini:{t:0,a:0x5a3fe0,b:0x9d8cff,c:0xece6ff,glow:0xa995ff,p1:.55,p2:.56,bump:.42,atm:1,rot:.24,ax:.38,r:.8,amb:.3}},
+ {name:"WhatsApp",color:0x25d366,css:"#3fe07d",how:"Short updates, audio clips and links.",many:"2 updates a week.",
+  mini:{t:1,a:0x0a7a3f,b:0x3fe07d,c:0xe6ffe9,glow:0x3fe07d,p1:11,p2:.6,atm:1,rot:.3,ax:.3,r:.76,amb:.3}}
+];
+// index 0 is the sun; the rest go around the ring in this order, starting at the top (as in the drawing)
+const BODIES=[
+ // The sun's plan is real: it comes from Stick's "Content Mapping" document (Dec 10, 2026). src is the note shown under it.
+ // sat: what each of the sun's little planets says, from the same document. The planets further down are still sample text.
+ {name:"Liguori Publications",sun:true,color:0xffb347,css:"#ffc24a",rad:7.6,src:"From Content Mapping, Dec 10, 2026",
+  a:{"Who":"Liguori.org audience: customers that buy our products, parish groups, an older group, faith formators, parish priests, youth, seniors and adults.\nMain audience: parish-connected people.",
+   "Why":"1. Inform them about our products.\n2. Motivate people to buy our products and start using them in their parish.\n3. Encourage them to participate in the parish programs that are created using these products.\n\nSo the purpose is to encourage them to find value, sometimes directly with our product and sometimes indirectly.",
+   "What":"Catholic, pastoral and trusted.",
+   "Where":"Web: Liguori.org, YouTube, Instagram, X, WhatsApp, Facebook, TikTok.",
+   "How":"Website (Wendy only for the website): product information. Depending on the season, we will create the content for this.\n\nSocial media (Stick, Celeste, Emily):\nYouTube: long promotional videos, interviews, podcasts. Also Shorts, stories and news.\nInstagram: reels and images.\nX: short announcements for new products.\nWhatsApp: every post can go here.\nFacebook: content, short videos, carousel images and posters.\n\nFacebook, TikTok, YouTube and Instagram all use the same content, but it has to be customized for each of them.",
+   "How many":"Website: content review for the website, and update the website info at least once a week.\n\nFacebook and Instagram: 1 reel every week, plus 2 carousels and a single image post, 1 per day for now. Only Facebook and Instagram will have the carousels and single image posts.\n\nTikTok and YouTube Shorts: videos only, 1 per week. YouTube Community should have posts too.",
+   "When":"It has to have everything we have to post each day, so we need two calendars: one for production and one for posting."},
+  sat:{
+   "Facebook":{how:"Content, short videos, carousel images and posters. Same content as TikTok, YouTube and Instagram, customized for Facebook.",many:"1 reel every week, plus 2 carousels and a single image post, 1 per day for now. Only Facebook and Instagram have the carousels and single image posts."},
+   "Instagram":{how:"Reels and images. Same content as Facebook, TikTok and YouTube, customized for Instagram.",many:"1 reel every week, plus 2 carousels and a single image post, 1 per day for now. Only Facebook and Instagram have the carousels and single image posts."},
+   "X":{how:"Short announcements for new products.",many:"Not in the document yet."},
+   "YouTube":{how:"Long promotional videos, interviews and podcasts. Also Shorts, stories and news. Same content as Facebook, TikTok and Instagram, customized for YouTube.",many:"YouTube Shorts: videos only, 1 per week."},
+   "YouTube Community":{how:"It should have posts too.",many:"Not in the document yet."},
+   "TikTok":{how:"Videos only. Same content as Facebook, YouTube and Instagram, customized for TikTok.",many:"Videos only, 1 per week."},
+   "Website":{how:"Product information. Depending on the season, we will create the content for this. Wendy only for the website.",many:"Review the content and update the website info at least once a week."},
+   "WhatsApp":{how:"Every post can go here.",many:"Not in the document yet."}
+  }},
+ {name:"Content Calendar",cal:"content",color:0x38bdf8,css:"#5ad1ff",rad:3.0,
+  look:{t:1,a:0x0f5f8a,b:0x5ad1ff,c:0xeafcff,glow:0x7fe3ff,p1:17,p2:0,atm:.9,rot:.18,ax:.34,rings:[0xdff6ff,0x2f7fae]}},
+ {name:"Production Calendar",cal:"prod",color:0xff8c42,css:"#ff9d5c",rad:3.0,
+  look:{t:1,a:0xb85a14,b:0xf2b061,c:0xfff0cf,glow:0xffb066,p1:19,p2:0,atm:.9,rot:.2,ax:.42,rings:[0xf8d29a,0x9c5f2a]}},
+ {name:"Redemptio",color:0x8b6cff,css:"#b79dff",rad:3.4,
+  look:{t:4,a:0x120d2c,b:0x3a2a78,c:0xffb42e,glow:0xb79dff,p1:.3,p2:0,bump:.16,atm:.85,rot:.09,ax:.22},
+  a:{"Who":"Catholics who like to read, listen and pray on their phone.","Why":"Invite people to download and use the Redemptio app.","What":"Liguori books and audiobooks, with you wherever you go.","How":"App previews, new book and audiobook announcements, and short audio clips.","How many":"3 posts a week, plus a monthly list of new titles."}},
+ {name:"Managing Scrupulosity",color:0x25d366,css:"#3fe07d",rad:3.3,
+  look:{t:0,a:0x0b7a4c,b:0x7bd45f,c:0xe4efaa,glow:0x6dffa8,p1:.5,p2:.56,bump:.42,atm:1,rot:.12,ax:.42},
+  a:{"Who":"People living with scrupulosity, and the priests and counselors who help them.","Why":"Offer gentle, trusted guidance and point people to the course.","What":"You are not alone, and help is here.","How":"Short, calm teaching videos and reflections.","How many":"2 posts a week."}},
+ {name:"I Love Being Catholic",color:0xe1306c,css:"#ff5c93",rad:3.5,
+  look:{t:2,a:0xc2187a,b:0xff7a3d,c:0x7b2ff7,glow:0xff6fae,p1:0,p2:.55,atm:1,rot:.13,ax:.3},
+  a:{"Who":"Everyday Catholics who enjoy sharing their faith.","Why":"Build a joyful community around what people love about being Catholic.","What":"There is so much to love about being Catholic.","How":"Short videos, quotes, feast day posts and saint of the day.","How many":"1 post a day."}},
+ {name:"Redacamy",color:0x1877f2,css:"#6ea2ff",rad:3.7,
+  look:{t:1,a:0x0c3fb0,b:0x4f8ff7,c:0xdfeaff,glow:0x6aa8ff,p1:15,p2:.9,atm:1,rot:.16,ax:.18},
+  a:{"Who":"Adults who want to learn about the faith online, at their own pace.","Why":"Bring people into Redacamy courses.","What":"Learn your faith step by step, wherever you are.","How":"Course trailers, short lessons and invitations to sign up.","How many":"3 posts a week, plus one course highlight."}},
+ {name:"Journey of Faith",color:0x14b8a6,css:"#2dd4bf",rad:3.5,
+  look:{t:0,a:0x0e8f9c,b:0x3f9d57,c:0xcdbb80,glow:0x5eead4,p1:.565,p2:.5,bump:.42,atm:1,rot:.1,ax:.38},
+  a:{"Who":"People preparing to enter the Church, and the parish teams who guide them.","Why":"Help parishes discover and use Journey of Faith.","What":"Walk with people on their way into the Catholic faith.","How":"Short teaching videos, lesson previews and tips for parish leaders.","How many":"3 posts a week."}}
+];
+const SUNNAME=BODIES[0].name,OWNERS=BODIES.filter(b=>!b.cal);
+// every owner's satellites, in order: the platforms, then its own Content calendar
+// around the sun it is a little ringed planet, a small copy of the Content Calendar planet
+const SATLIST=PLATS.concat([{name:"Content calendar",cc:true,color:0x38bdf8,css:"#5ad1ff",
+  mini:{t:1,a:0x0f5f8a,b:0x5ad1ff,c:0xeafcff,glow:0x7fe3ff,p1:17,p2:0,atm:.9,rot:.3,ax:.34,r:.56,amb:.3,rings:[0xdff6ff,0x2f7fae]}}]),CCI=SATLIST.length-1;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ===== PANEL =====
+const IC={
+ min:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 8h9"/></svg>',
+ max:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 8h9M8 3.5v9"/></svg>',
+ x:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+ ch:'<svg class="ch" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>',
+ sat:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="6" height="6" rx="1" transform="rotate(45 12 12)"/><path d="M8.6 9.6 5.2 6.2l2.6-2.6 3.4 3.4M15.4 14.4l3.4 3.4-2.6 2.6-3.4-3.4M16 5.2a4 4 0 0 1 2.8 2.8M16.6 2.4a7 7 0 0 1 5 5"/></svg>',
+ cal:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" stroke-width="2.4"/></svg>',
+ pl:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="7.6"/><path d="M5.3 9.4c4 1.7 9.4 1.7 13.4 0M4.7 13.6c4.4 2 10.2 2 14.6 0"/></svg>',
+ grip:'<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 5.5l7.5 7.5M3 10l3 3"/></svg>'
+};
+let sel=null,selAcc=null,openQ=null,mini=false,tab='plan',shown=false,outT=0;
+let calTarget=-1; // index of the body the camera is at while a calendar is opening or open, or -1
+const panel=document.getElementById('panel'),back=document.getElementById('back');
+const isNar=()=>innerWidth<=760;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+let sizes={};try{sizes=JSON.parse(localStorage.getItem('liguoriPanelSize')||'{}')||{}}catch(_){sizes={}}
+const saveSizes=()=>{try{localStorage.setItem('liguoriPanelSize',JSON.stringify(sizes))}catch(_){}};
+const sheetH=()=>Math.round(clamp(sizes.sh||innerHeight*.44,150,innerHeight*.9));
+const panelW=()=>Math.min(sizes.pw||330,innerWidth-32);
+function applySizes(){
+ if(sizes.pw)panel.style.setProperty('--pw',clamp(sizes.pw,270,Math.max(270,innerWidth-40))+'px');else panel.style.removeProperty('--pw');
+ if(sizes.ph)panel.style.setProperty('--ph',clamp(sizes.ph,150,innerHeight-32)+'px');else panel.style.removeProperty('--ph');
+ panel.style.setProperty('--sh',sheetH()+'px');
+}
+applySizes();
+back.onclick=()=>select(null);
+
+const NS=SATLIST.length;
+// what the small circles are called: satellites around a planet, little planets around the sun
+const kindOf=(p,n)=>p.sun?(n===1?'little planet':'little planets'):(n===1?'satellite':'satellites');
+// "3 posting times coming up" (Production Calendar) or "2 making dates coming up" (Content Calendar)
+const cntText=(type,owner,plat)=>{const n=upcoming(type,owner,plat||null),w=type==='make'?'making date':'posting time';return n?`${n} ${w}${n===1?'':'s'} coming up`:'Nothing planned yet'};
+const platNames=PLATS.slice(0,-1).map(p=>p.name).join(', ')+' and '+PLATS[PLATS.length-1].name;
+// a body with real information shows where it came from; the rest is marked as sample
+const fmt=t=>esc(t).replace(/\n/g,'<br>'),firstS=t=>{const i=t.indexOf('. ');return i<0?t:t.slice(0,i+1)};
+const srcTag=(p,i)=>`<span class="sample${p.src?' src':''}" style="--i:${i}">${p.src?esc(p.src):'Sample information'}</span>`;
+// what a satellite says: the planet's own text for that platform when it has one, otherwise the shared sample text
+const satInfo=(p,s)=>(p.sat&&p.sat[s.name])||s;
+function answer(p,q){
+ if(q.k==='Where')return p.a.Where?`${fmt(p.a.Where)}<br>Each platform is a ${p.sun?'little planet of the sun':'satellite of this planet'}.`:`${esc(platNames)}. Each one is a ${p.sun?'little planet of the sun':'satellite of this planet'}.`;
+ if(q.k==='When')return `${p.a.When?fmt(p.a.When)+'<br><br>':''}Making dates are on ${p.sun?"the sun's own Content calendar":'its Content calendar satellite'}. Posting times for each platform are on the Production Calendar planet.<button class="golink" data-act="cc">${IC.cal}<span>Open its Content calendar</span></button><button class="golink" data-act="pc">${IC.cal}<span>Open the Production Calendar</span></button>`;
+ return fmt(p.a[q.k]||'Not set yet');
+}
+function planHTML(p){return QUESTIONS.map((q,i)=>`<div style="--i:${i}"><button class="q" data-q="${i}" aria-expanded="${openQ===i}"><span class="n">${i+1}</span><span><b>${esc(q.k)}</b><small>${esc(q.t)}</small></span>${IC.ch}</button><div class="ans${openQ===i?' open':''}"><div><p>${answer(p,q)}</p></div></div></div>`).join('')+srcTag(p,7)}
+function satsHTML(p){return SATLIST.map((s,k)=>`<button class="acc" data-acc="${k}" style="--i:${k};--sc:${s.css}"><span class="si">${s.cc?IC.cal:p.sun?IC.pl:IC.sat}<em>${k+1}</em></span><span><b>${esc(s.name)}</b>${s.cc?`<small data-n="make">${esc(cntText('make',p.name))}</small>`:`<small>${esc(firstS(satInfo(p,s).how))}</small>`}</span>${IC.ch}</button>`).join('')+srcTag(p,NS)}
+// the counts shown in the open panel follow the calendars
+function calBar(){if(sel===null||!shown||BODIES[sel].cal)return;panel.querySelectorAll('[data-n]').forEach(el=>{el.textContent=cntText(el.dataset.n,BODIES[sel].name,el.dataset.pl||null)})}
+function oneHTML(p,s){return `<div class="row" style="--i:0"><small>How · content type</small>${esc(satInfo(p,s).how)}</div><div class="row" style="--i:1"><small>How many · content number</small>${esc(satInfo(p,s).many)}</div><div class="row" style="--i:2"><small>When · posting times</small><span data-n="post" data-pl="${esc(s.name)}">${esc(cntText('post',p.name,s.name))}</span><button class="golink" data-act="pcs">${IC.cal}<span>Open the Production Calendar</span></button></div><button class="lnk" data-act="plat" style="--i:3">${IC.ch}<span>${esc(p.name)} plan and all ${kindOf(p,2)}</span></button>${srcTag(p,4)}`}
+
+function render(){
+ back.hidden=(sel===null);
+ document.body.classList.toggle('sel',sel!==null);
+ const show=sel!==null&&!BODIES[sel].cal&&calTarget<0;
+ if(!show){
+  if(shown){shown=false;panel.classList.remove('show','min');panel.classList.add('out');clearTimeout(outT);outT=setTimeout(()=>{panel.classList.remove('out');panel.innerHTML=''},reduce?0:230)}
+  return;
+ }
+ clearTimeout(outT);panel.classList.remove('out');
+ const p=BODIES[sel],s=selAcc!==null?SATLIST[selAcc]:null,pc=s?s.css:p.css;
+ panel.style.setProperty('--pc',pc);document.getElementById('lead').style.setProperty('--pc',pc);
+ const head=`<div class="edge" title="Drag to make the panel wider or narrower"></div><div class="grab"></div><div class="ph">${s&&!p.sun?`<div class="orb sat">${IC.sat}</div>`:'<div class="orb"></div>'}<div class="t"><h2>${esc(s?s.name:p.name)}</h2><div class="k">${s?`${esc(p.name)} · ${kindOf(p,1)} ${selAcc+1} of ${NS}`:`${p.sun?'The sun':'Planet'} · ${NS} ${kindOf(p,2)}`}</div></div><button class="ib" data-act="min" aria-label="Minimize or expand">${mini?IC.max:IC.min}</button><button class="ib" data-act="close" aria-label="Close">${IC.x}</button></div>`;
+ const body=s?`<div class="sc anim">${oneHTML(p,s)}</div>`
+  :`<div class="tabs2" data-tab="${tab}" role="tablist"><span class="th"></span><button role="tab" data-tab="plan" aria-selected="${tab==='plan'}">The plan</button><button role="tab" data-tab="acc" aria-selected="${tab==='acc'}">${p.sun?'Little planets':'Satellites'}<i>${NS}</i></button></div><div class="sc anim">${tab==='plan'?planHTML(p):satsHTML(p)}</div>`;
+ panel.innerHTML=head+`<div class="pb"><div class="in">${body}</div></div><div class="grip" title="Drag to resize. Double-click to reset the size.">${IC.grip}</div>`;
+ panel.classList.toggle('min',mini);
+ if(!shown){shown=true;panel.classList.add('show')}
+ else if(!reduce&&panel.animate)panel.animate([{transform:'scale(.975)',filter:'brightness(1.35)'},{transform:'none',filter:'none'}],{duration:340,easing:'cubic-bezier(.2,.8,.2,1)'});
+}
+function setMini(v){mini=v;panel.classList.toggle('min',v);const b=panel.querySelector('[data-act=min]');if(b)b.innerHTML=v?IC.max:IC.min}
+
+panel.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(!b){if(mini&&!isNar())setMini(false);return}
+ const d=b.dataset;
+ if(d.act==='min'){setMini(!mini);return}
+ if(d.act==='close'){select(null);return}
+ if(d.act==='cc'){openCalendar('content',BODIES[sel].name,null,{i:sel});return}
+ if(d.act==='pc'){openCalendar('prod',BODIES[sel].name,null,{i:sel});return}
+ if(d.act==='pcs'){openCalendar('prod',BODIES[sel].name,SATLIST[selAcc].name,{i:sel,k:selAcc});return}
+ if(d.act==='plat'){tab='acc';select(sel);return}
+ if(d.acc!==undefined){select(sel,+d.acc);return}
+ if(d.tab){
+  if(d.tab===tab)return;tab=d.tab;
+  const t=panel.querySelector('.tabs2');t.dataset.tab=tab;
+  t.querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===tab));
+  const sc=panel.querySelector('.sc');sc.classList.remove('anim');sc.innerHTML=tab==='plan'?planHTML(BODIES[sel]):satsHTML(BODIES[sel]);void sc.offsetWidth;sc.classList.add('anim');sc.scrollTop=0;
+  return;
+ }
+ if(d.q!==undefined){
+  const i=+d.q;openQ=openQ===i?null:i;
+  panel.querySelectorAll('.q').forEach(x=>{const on=+x.dataset.q===openQ;x.setAttribute('aria-expanded',on);x.nextElementSibling.classList.toggle('open',on)});
+  if(openQ===i){ // once the answer has finished opening, bring all of it into view
+   const ans=b.nextElementSibling,row=b.parentElement;let tm=0;
+   const done=()=>{ans.removeEventListener('transitionend',done);clearTimeout(tm);const sc=panel.querySelector('.sc');if(!sc||!row.isConnected||openQ!==i)return;
+    const r=row.getBoundingClientRect(),s=sc.getBoundingClientRect();if(r.bottom>s.bottom-6)sc.scrollTo({top:sc.scrollTop+Math.min(r.bottom-s.bottom+10,r.top-s.top-4),behavior:reduce?'auto':'smooth'})};
+   ans.addEventListener('transitionend',done);tm=setTimeout(done,reduce?30:900);
+  }
+ }
+});
+
+// resize: left edge and corner on computers, grab handle on phones
+let drag=null;
+panel.addEventListener('pointerdown',e=>{
+ if(e.button>0)return;
+ const nar=isNar(),g=e.target.closest('.grip,.edge'),hd=e.target.closest('.grab,.ph');
+ if(!nar&&g)drag={m:g.classList.contains('edge')?'w':'wh',r:panel.getBoundingClientRect()};
+ else if(nar&&hd&&!e.target.closest('button'))drag={m:'s',y0:e.clientY,h0:panel.getBoundingClientRect().height,moved:false};
+ else return;
+ e.preventDefault();try{panel.setPointerCapture(e.pointerId)}catch(_){}
+ panel.classList.add('drag');
+});
+panel.addEventListener('pointermove',e=>{
+ if(!drag)return;
+ if(drag.m==='s'){
+  if(Math.abs(e.clientY-drag.y0)>5)drag.moved=true;
+  if(!drag.moved)return;
+  if(mini)setMini(false);
+  drag.h=clamp(drag.h0+(drag.y0-e.clientY),96,innerHeight*.9);panel.style.setProperty('--sh',drag.h+'px');
+ }else{
+  sizes.pw=Math.round(clamp(drag.r.right-e.clientX,270,Math.max(270,Math.min(580,innerWidth-40))));panel.style.setProperty('--pw',sizes.pw+'px');
+  if(drag.m==='wh'){sizes.ph=Math.round(clamp(e.clientY-drag.r.top,150,innerHeight-32));panel.style.setProperty('--ph',sizes.ph+'px')}
+ }
+});
+function endDrag(){
+ if(!drag)return;const d=drag;drag=null;panel.classList.remove('drag');
+ if(d.m==='s'){
+  if(!d.moved)setMini(!mini);
+  else if(d.h<150){setMini(true);panel.style.setProperty('--sh',sheetH()+'px')}
+  else{sizes.sh=Math.round(d.h);saveSizes();if(sel!==null)fly()}
+ }else saveSizes();
+}
+panel.addEventListener('pointerup',endDrag);
+panel.addEventListener('pointercancel',endDrag);
+panel.addEventListener('dblclick',e=>{if(e.target.closest('.grip,.edge')){delete sizes.pw;delete sizes.ph;saveSizes();applySizes()}});
+// Escape steps back: satellite, then its planet, then the full system
+addEventListener('keydown',e=>{if(e.key==='Escape'&&sel!==null&&!calIsOpen&&calTarget<0)select(selAcc!==null?sel:null)});
+
+// ===== CALENDAR SCREEN =====
+// One store of saved items, two calendars, each one its own planet:
+//  Production Calendar: posting times. Every posting time has a planet, a platform and its own hour, so it covers everything.
+//  Content Calendar: making dates (when each thing will be made). It covers every planet, and each planet's
+//   Content calendar satellite opens the part that belongs to that planet.
+// Important days show on both calendars.
+// Every saved date belongs to one planet and only that one: a planet's view never shows another planet's dates.
+const calScreen=document.getElementById('calScreen'),toastEl=document.getElementById('toast'),$=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0'),ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+let month=new Date();month.setDate(1);let day=ds(new Date());
+let events=[],db=null,store='loading',addType='item',calIsOpen=false,resT=0;
+let calKind='prod',calOwner=null,calPlat=null,calBack=null,formFresh=true; // which calendar, the planet and platform it is narrowed to, and where Back returns to
+const LS='liguoriCalendarEvents',ALLC='#cfd6ff';
+const KIND={prod:{name:'Production Calendar',css:'#ff8c42',type:'post'},content:{name:'Content Calendar',css:'#38bdf8',type:'make'}};
+const platOf=n=>PLATS.find(p=>p.name===n),ownerObj=n=>OWNERS.find(o=>o.name===n);
+const typeOf=e=>e.type==='important'?'important':e.type==='make'?'make':'post';
+// anything saved before the planets existed, or without a planet, belongs to the sun
+const ownerOf=e=>e.planet||SUNNAME;
+const platOK=(e,plat)=>!plat||e.platform===plat||(typeOf(e)==='post'&&!e.platform);
+const inView=e=>{const t=typeOf(e);
+ if(calOwner&&ownerOf(e)!==calOwner)return false; // a planet's view never shows another planet's dates
+ return t==='important'||(t===KIND[calKind].type&&(calKind!=='prod'||platOK(e,calPlat)))};
+const fmtT=t=>{if(!t)return 'Any time';let[h,m]=t.split(':').map(Number);const ap=h<12?'AM':'PM';h=h%12||12;return h+':'+pad(m)+' '+ap};
+const upcoming=(type,owner,plat)=>{const t=ds(new Date());return events.filter(e=>typeOf(e)===type&&e.date>=t&&(!owner||ownerOf(e)===owner)&&platOK(e,plat)).length};
+let toastT;function toast(msg){toastEl.textContent=msg;toastEl.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove('show'),1800)}
+const dot=c=>`<i style="background:${c};color:${c}"></i>`;
+const ownerCss=n=>{const o=ownerObj(n);return o?o.css:ALLC};
+
+function themeCal(){
+ const c=KIND[calKind].css,n=parseInt(c.slice(1),16),r=(n>>16)&255,g=(n>>8)&255,b=n&255,mix=x=>Math.round(x+(255-x)*.38),s=document.body.style;
+ s.setProperty('--cc',c);s.setProperty('--ccr',r+','+g+','+b);s.setProperty('--cc2',`rgb(${mix(r)},${mix(g)},${mix(b)})`);
+}
+function renderHead(){
+ const K=KIND[calKind],prod=calKind==='prod',sv=store==='db'?'Saved online.':store==='local'?'Saved in this browser only.':'Loading saved items…';
+ const bt=calBack?(calBack.k!=null?SATLIST[calBack.k].name:BODIES[calBack.i].name):'Solar system';
+ $('csH').textContent=K.name;$('csBackT').textContent=bt;
+ $('csBack').setAttribute('aria-label',calBack?'Back to '+bt:'Back to the solar system');
+ calScreen.setAttribute('aria-label',K.name);
+ const who=calOwner?calOwner+' only':'every planet, each kept to its own planet';
+ $('calStat').textContent=(prod?`Posting times for ${calPlat?calPlat+' on ':''}${who}. `:`Making dates for ${who}. `)+sv;
+ $('kProd').setAttribute('aria-pressed',prod);$('kCont').setAttribute('aria-pressed',!prod);
+ $('tlBox').hidden=!prod;$('mkBox').hidden=prod;
+ const old=prod&&events.some(e=>typeOf(e)==='post'&&!e.platform);
+ $('legend').innerHTML=(prod?PLATS.map(p=>`<button type="button" data-pl="${esc(p.name)}" aria-pressed="${calPlat===p.name}">${dot(p.css)}${esc(p.name)}</button>`).join('')+(old?`<span>${dot(ALLC)}All platforms</span>`:'')
+   :OWNERS.map(o=>`<span>${dot(o.css)}${esc(o.name)}</span>`).join(''))
+  +'<span><b>★</b>Important day</span>'
+  +(prod?'<span class="plan">Tap a platform to show only its posting times. Each platform has its own time to post.</span>':'');
+}
+function renderSw(){
+ const sw=$('csSw'),ym=month.getFullYear()+'-'+pad(month.getMonth()+1),keep=sw.scrollLeft,T=KIND[calKind].type;
+ const cnt=o=>events.filter(e=>typeOf(e)===T&&e.date.slice(0,7)===ym&&(!o||ownerOf(e)===o)&&(calKind!=='prod'||platOK(e,calPlat))).length;
+ const pill=(val,on,c,name,k)=>`<button data-v="${esc(val)}" aria-pressed="${on}" style="--c:${c}"><i></i>${esc(name)}${k?`<em>${k}</em>`:''}</button>`;
+ sw.innerHTML=pill('',calOwner===null,KIND[calKind].css,'Everything',cnt(null))+OWNERS.map(o=>pill(o.name,calOwner===o.name,o.css,o.name,cnt(o.name))).join('');
+ sw.scrollLeft=keep;
+}
+function showPill(){const sw=$('csSw'),b=sw.querySelector('[aria-pressed=true]');if(b)sw.scrollTo({left:b.offsetLeft-(sw.clientWidth-b.offsetWidth)/2,behavior:reduce?'auto':'smooth'})}
+// a posting time is coloured by its platform, a making date by its planet
+const itemCss=e=>{if(calKind==='prod'){const p=platOf(e.platform);return p?p.css:ALLC}return ownerCss(ownerOf(e))};
+
+function renderGrid(anim){
+ $('mName').textContent=MONTHS[month.getMonth()]+' '+month.getFullYear();
+ const start=new Date(month);start.setDate(1-month.getDay());const today=ds(new Date()),prod=calKind==='prod';let g='';
+ for(let k=0;k<42;k++){const d=new Date(start);d.setDate(start.getDate()+k);const s=ds(d);
+  const evs=events.filter(e=>e.date===s&&inView(e)),imps=evs.filter(e=>typeOf(e)==='important'),items=evs.filter(e=>typeOf(e)!=='important').sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
+  const pcs=items.slice(0,3).map(e=>`<div class="pc">${prod&&!calOwner?`<b style="background:${ownerCss(ownerOf(e))}"></b>`:''}${dot(itemCss(e))}<span>${prod&&e.time?esc(fmtT(e.time))+' ':''}${esc(e.title)}</span></div>`).join('');
+  g+=`<button class="cd${d.getMonth()!==month.getMonth()?' out':''}${s===today?' today':''}${s===day?' on':''}${imps.length?' imp':''}" data-d="${s}" style="${anim?`animation-delay:${k*9}ms`:'animation:none'}" aria-label="${s}: ${imps.length} important, ${items.length} ${prod?'posting times':'making dates'}"><span class="n">${d.getDate()}</span>${imps.length?`<span class="im">★ ${esc(imps[0].title)}</span>`:''}<div class="dots">${imps.length?`<div class="pc impdot">${dot('var(--gold)')}</div>`:''}${pcs}</div>${items.length>3?`<span class="more">+${items.length-3} more</span>`:''}</button>`}
+ $('grid').innerHTML=g;
+ renderSw();
+}
+function renderDay(){
+ const[y,m,dd]=day.split('-').map(Number),prod=calKind==='prod';
+ $('dayH').textContent=new Date(y,m-1,dd).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+ const evs=events.filter(e=>e.date===day&&inView(e)),imps=evs.filter(e=>typeOf(e)==='important'),items=evs.filter(e=>typeOf(e)!=='important');
+ const del=e=>`<button class="del" data-id="${esc(e.id)}" aria-label="Delete ${esc(e.title)}">×</button>`;
+ $('imps').innerHTML=imps.length?imps.map(e=>`<div class="it gold"><div class="ti">★ ${esc(e.title)}${calOwner?'':`<span class="tg">${dot(ownerCss(ownerOf(e)))}${esc(ownerOf(e))}</span>`}</div>${del(e)}</div>`).join(''):'<p class="empty">Not marked as an important day.</p>';
+ if(!prod){
+  $('tl').innerHTML='';
+  $('mk').innerHTML=items.length?items.map(e=>`<div class="it"><div class="ti">${dot(ownerCss(ownerOf(e)))}<span>${esc(e.title)}</span><span class="tg">${calOwner?'':esc(ownerOf(e))+' · '}${e.platform?esc(e.platform):'Whole planet'}</span></div>${del(e)}</div>`).join(''):'<p class="empty">Nothing to make on this day yet.</p>';
+  return;
+ }
+ $('mk').innerHTML='';
+ const chip=e=>{const p=platOf(e.platform),c=p?p.css:ALLC,o=ownerOf(e);return `<span class="post" style="background:${c}" title="${esc(fmtT(e.time))} · ${p?esc(p.name):'All platforms'} · ${esc(o)}"><span>${e.time&&e.time.slice(3)!=='00'?esc(fmtT(e.time))+' · ':''}${esc(e.title)}${calOwner?'':` <small>${esc(o)}</small>`}</span>${del(e)}</span>`};
+ let tl='';const any=items.filter(e=>!e.time);
+ if(any.length)tl+=`<div class="hr" data-h=""><div class="h">Any time</div><div class="slot">${any.map(chip).join('')}</div></div>`;
+ for(let h=6;h<=23;h++){const ps=items.filter(e=>e.time&&+e.time.slice(0,2)===h).sort((a,b)=>a.time.localeCompare(b.time));
+  tl+=`<div class="hr" data-h="${pad(h)}:00"><div class="h">${(h%12||12)} ${h<12?'AM':'PM'}</div><div class="slot">${ps.map(chip).join('')}${ps.length?'':'<span class="add">+ Plan a post</span>'}</div></div>`}
+ const early=items.filter(e=>e.time&&+e.time.slice(0,2)<6);
+ if(early.length)tl=`<div class="hr" data-h=""><div class="h">Before 6 AM</div><div class="slot">${early.map(chip).join('')}</div></div>`+tl;
+ $('tl').innerHTML=tl;
+}
+// The add form follows the calendar: a posting time needs a planet, a platform and an hour; a making date needs a planet and, if wanted, a platform.
+// A date always belongs to one planet. Inside a planet's calendar that planet is fixed. In the Everything view it has to be chosen for each date,
+// so nothing lands on the wrong planet by accident. The platform is fixed the same way when the calendar is narrowed to one platform.
+function syncForm(){
+ // a choice is only carried over if the person made it: a planet or platform that was fixed by the last view is never reused in the next one
+ const prod=calKind==='prod',imp=addType==='important',fO=$('fO'),fP=$('fP'),o0=formFresh||fO.disabled?'':fO.value,p0=formFresh||fP.disabled?'':fP.value;formFresh=false;
+ fO.innerHTML=calOwner?`<option value="${esc(calOwner)}">For ${esc(calOwner)} only</option>`:'<option value="" disabled>Choose a planet</option>'+OWNERS.map(o=>`<option>${esc(o.name)}</option>`).join('');
+ fO.value=calOwner||(ownerObj(o0)?o0:'');fO.disabled=!!calOwner;
+ const lockP=prod&&!!calPlat;
+ fP.innerHTML=lockP?`<option value="${esc(calPlat)}">${esc(calPlat)} only</option>`:(prod?'':'<option value="">Whole planet</option>')+PLATS.map(p=>`<option>${esc(p.name)}</option>`).join('');
+ fP.value=lockP?calPlat:(platOf(p0)?p0:(prod?PLATS[0].name:''));fP.disabled=lockP;
+ $('tPost').textContent=prod?'Posting time':'Making date';
+ $('tPost').setAttribute('aria-pressed',!imp);$('tImp').setAttribute('aria-pressed',imp);
+ $('addF').classList.toggle('important',imp);$('addF').classList.toggle('kc',!prod);
+ $('fT').placeholder=imp?'What makes this day important? (e.g. Christmas)':prod?'Video or post name':'What will be made? (e.g. Record the video)';
+ $('fGo').textContent=imp?'Mark as important day':prod?'Add posting time':'Add making date';
+}
+function renderCal(anim){themeCal();renderHead();if(anim)syncForm();renderGrid(anim);renderDay()}
+// anything that changes the saved items refreshes the open calendar, the counts in the panel and the chips on the two calendar planets
+function eventsChanged(){if(calIsOpen)renderCal(false);calBar();labelCounts()}
+
+function setType(t){addType=t;syncForm()}
+$('tPost').onclick=()=>setType('item');
+$('tImp').onclick=()=>setType('important');
+$('kProd').onclick=()=>{if(calKind!=='prod'){addType='item';formFresh=true;openCalendar('prod',calOwner,null)}};
+$('kCont').onclick=()=>{if(calKind!=='content'){addType='item';formFresh=true;openCalendar('content',calOwner,null)}};
+$('grid').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;day=b.dataset.d;const[y,m]=day.split('-').map(Number);
+ const nm=new Date(y,m-1,1),changed=nm.getMonth()!==month.getMonth()||nm.getFullYear()!==month.getFullYear();month=nm;renderGrid(changed);renderDay()});
+$('mPrev').onclick=()=>{month.setMonth(month.getMonth()-1);renderGrid(true)};
+$('mNext').onclick=()=>{month.setMonth(month.getMonth()+1);renderGrid(true)};
+$('mToday').onclick=()=>{const n=new Date();day=ds(n);month=new Date(n.getFullYear(),n.getMonth(),1);renderGrid(true);renderDay()};
+// the pills narrow the open calendar to one planet; the platform buttons under the month narrow the Production Calendar to one platform
+$('csSw').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;calOwner=b.dataset.v||null;renderCal(true);showPill()});
+$('legend').addEventListener('click',e=>{const b=e.target.closest('button[data-pl]');if(!b)return;calPlat=calPlat===b.dataset.pl?null:b.dataset.pl;renderCal(true)});
+$('tl').addEventListener('click',e=>{if(e.target.closest('.del')||e.target.closest('.post'))return;const r=e.target.closest('.hr');if(!r)return;
+ setType('item');if(r.dataset.h)$('fTime').value=r.dataset.h;const f=$('fT');f.focus();f.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})});
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(events))}catch(_){}}
+$('addF').addEventListener('submit',async e=>{e.preventDefault();
+ const t=$('fT'),title=t.value.trim();if(!title)return;
+ const imp=addType==='important',prod=calKind==='prod',planet=calOwner||$('fO').value;
+ if(!ownerObj(planet)){toast('Choose the planet this date is for');$('fO').focus();return}
+ const ev={id:'e'+Date.now()+Math.random().toString(36).slice(2,6),type:imp?'important':KIND[calKind].type,date:day,time:!imp&&prod?$('fTime').value||'':'',planet,platform:imp?'':(prod&&calPlat?calPlat:$('fP').value||''),title,created:Date.now()};
+ t.value='';if(!calOwner)$('fO').value=''; // in the Everything view the planet is chosen again for the next date
+ const ok=(imp?'Important day marked':prod?'Posting time added':'Making date added')+' for '+planet;
+ if(store==='db'){try{await db.collection('events').doc(ev.id).set(ev);toast(ok)}catch(err){toast('Could not save. Try again.')}}
+ else{events.push(ev);saveLocal();eventsChanged();toast(ok)}
+});
+calScreen.addEventListener('click',async e=>{const b=e.target.closest('.del');if(!b)return;e.stopPropagation();const id=b.dataset.id;
+ const host=b.closest('.post,.it');if(host){host.style.transition='opacity .25s,transform .25s';host.style.opacity='0';host.style.transform='scale(.9)'}
+ await new Promise(r=>setTimeout(r,reduce?0:220));
+ if(store==='db'){try{await db.collection('events').doc(id).delete();toast('Deleted')}catch(err){toast('Could not delete. Try again.');renderCal(false)}}
+ else{events=events.filter(x=>x.id!==id);saveLocal();eventsChanged();toast('Deleted')}
+});
+function useLocal(){if(store==='db')return;store='local';try{events=JSON.parse(localStorage.getItem(LS)||'[]')}catch(_){events=[]}if(!Array.isArray(events))events=[];eventsChanged()}
+const dbTimer=setTimeout(useLocal,10000);
+(async()=>{await null; // let the rest of the page finish setting up first
+ try{db=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(_){db=null}
+ if(!db){clearTimeout(dbTimer);useLocal();return}
+ db.collection('events').onSnapshot(snap=>{clearTimeout(dbTimer);store='db';events=snap.docs.map(d=>({...d.data(),id:d.id}));eventsChanged()},()=>{clearTimeout(dbTimer);useLocal()});
+})();
+syncForm();
+// the scene behind the calendar is blurred, so it is drawn at a lower resolution while the calendar is open
+function showCal(){calIsOpen=true;addType='item';formFresh=true;renderCal(true);document.body.classList.add('cal-open');calScreen.classList.add('open');calScreen.setAttribute('aria-hidden','false');calScreen.scrollTop=0;showPill();clearTimeout(resT);resT=setTimeout(()=>{if(calIsOpen)setRes(1)},520)}
+function hideCal(){calIsOpen=false;clearTimeout(resT);setRes(9);calScreen.classList.remove('open');calScreen.setAttribute('aria-hidden','true');document.body.classList.remove('cal-open')}
+$('csBack').onclick=()=>closeCalendar();
+addEventListener('keydown',e=>{if(e.key==='Escape'&&calIsOpen)closeCalendar()});
+
+// ===== 3D SCENE =====
+const V3=THREE.Vector3,TAU=Math.PI*2,DEG=Math.PI/180;
+const host=document.getElementById('scene');
+let R;
+try{R=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}
+catch(err){host.innerHTML='<p style="position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center">This 3D view needs WebGL, which is not available in this browser.</p>';throw err}
+const DPR=Math.min(window.devicePixelRatio||1,2);
+R.setPixelRatio(DPR);R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.1;
+const cv=R.domElement;host.appendChild(cv);
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(46,1,.1,9000);S.add(cam);
+const T={value:0};
+let tw=null,zoomT=null;
+// smooth wheel zoom (registered before the controls so it replaces their instant zoom)
+cv.addEventListener('wheel',e=>{
+ e.preventDefault();e.stopImmediatePropagation();
+ if(tw){if(tw.lock)return;tw=null}
+ const dy=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?innerHeight:1);
+ const d=zoomT===null?cam.position.distanceTo(ctl.target):zoomT;
+ zoomT=clamp(d*Math.exp(dy*(e.ctrlKey?.012:.0014)),ctl.minDistance,ctl.maxDistance);
+},{passive:false});
+const ctl=new THREE.OrbitControls(cam,cv);
+Object.assign(ctl,{enableDamping:true,dampingFactor:.08,rotateSpeed:.55,zoomSpeed:1,minDistance:14,maxDistance:620,minPolarAngle:.06,maxPolarAngle:Math.PI-.06,screenSpacePanning:true});
+ctl.addEventListener('start',()=>{zoomT=null;if(tw&&!tw.lock)tw=null});
+const ease=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+function flyCam(pos,tgt,dur,done,lock){zoomT=null;tw={p0:cam.position.clone(),t0:ctl.target.clone(),pos,tgt,s:performance.now(),d:reduce?1:dur,done,lock}}
+S.add(new THREE.AmbientLight(0x7080b0,.42));S.add(new THREE.PointLight(0xfff0d8,1.7,0,0));
+{const fill=new THREE.DirectionalLight(0xc8d6ff,.5);fill.position.set(.5,.7,1);cam.add(fill);cam.add(fill.target);fill.target.position.set(0,0,-1)}
+
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return t}
+const glowTex=canvasTex(128,128,(g,w)=>{const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.22,'rgba(255,255,255,.5)');r.addColorStop(.55,'rgba(255,255,255,.12)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,w,w)});
+function glow(color,size,op){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false}));s.scale.setScalar(size);return s}
+
+// ---- sky: soft nebula on a far sphere, crisp twinkling stars as points
+const sky=new THREE.Mesh(new THREE.SphereGeometry(4000,48,32),new THREE.MeshBasicMaterial({side:THREE.BackSide,depthWrite:false,toneMapped:false,map:canvasTex(2048,1024,(g,w,h)=>{
+ g.fillStyle='#02030a';g.fillRect(0,0,w,h);g.globalCompositeOperation='lighter';
+ const pal=[[40,66,175,.15],[18,112,150,.1],[140,62,172,.075],[255,122,62,.045],[30,52,135,.13],[58,160,170,.05]];
+ const blob=(x,y,r,c,k)=>{for(const dx of[-w,0,w]){if(x+dx+r<0||x+dx-r>w)continue;const gr=g.createRadialGradient(x+dx,y,0,x+dx,y,r);gr.addColorStop(0,`rgba(${c[0]},${c[1]},${c[2]},${c[3]*k})`);gr.addColorStop(1,`rgba(${c[0]},${c[1]},${c[2]},0)`);g.fillStyle=gr;g.fillRect(x+dx-r,y-r,r*2,r*2)}};
+ for(let i=0;i<64;i++){const t=rnd();blob(t*w,h*.5+Math.sin(t*TAU+1)*h*.17+(rnd()-.5)*h*.13,50+rnd()*190,pal[i%pal.length],1)}
+ for(let i=0;i<30;i++)blob(rnd()*w,h*.14+rnd()*h*.72,130+rnd()*340,pal[(i*5)%pal.length],.75);
+})}));
+S.add(sky);
+const starMat=new THREE.ShaderMaterial({uniforms:{time:T,px:{value:DPR}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+ vertexShader:`attribute float aSize;attribute float aPh;attribute vec3 aCol;uniform float time;uniform float px;varying vec3 vC;varying float vT;
+ void main(){vT=.7+.3*sin(time*(.5+fract(aPh)*1.7)+aPh);vC=aCol;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=aSize*px;}`,
+ fragmentShader:`varying vec3 vC;varying float vT;void main(){float r=length(gl_PointCoord-.5);float a=smoothstep(.5,.04,r);gl_FragColor=vec4(vC*vT*a*a,1.);}`});
+function starField(n,smin,smax){
+ const pos=[],size=[],ph=[],col=[];
+ for(let i=0;i<n;i++){
+  let x,y,z;
+  if(rnd()<.42){const t=rnd()*TAU,la=(rnd()+rnd()+rnd()-1.5)*.24;x=Math.cos(t)*Math.cos(la);y=Math.sin(la);z=Math.sin(t)*Math.cos(la);const ca=Math.cos(.9),sa=Math.sin(.9),y2=y*ca-z*sa;z=y*sa+z*ca;y=y2}
+  else{const t=rnd()*TAU,u=2*rnd()-1,s=Math.sqrt(1-u*u);x=s*Math.cos(t);y=u;z=s*Math.sin(t)}
+  const r=1400+rnd()*1600;pos.push(x*r,y*r,z*r);
+  size.push(smin+(smax-smin)*Math.pow(rnd(),3.4));ph.push(rnd()*TAU);
+  const warm=rnd()<.16;col.push(warm?1:.8+rnd()*.2,warm?.84:.86+rnd()*.14,warm?.64:1);
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('aSize',new THREE.Float32BufferAttribute(size,1));g.setAttribute('aPh',new THREE.Float32BufferAttribute(ph,1));g.setAttribute('aCol',new THREE.Float32BufferAttribute(col,3));
+ return new THREE.Points(g,starMat);
+}
+const stars=starField(3200,1.1,4.2);S.add(stars);
+
+// ---- shared GLSL noise
+const NOISE=`
+float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n3(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return v/.97;}
+float fbmL(vec3 p,float fs){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*mix(.5,n3(p),clamp(1.6-fs*3.2,0.,1.));p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;fs*=2.03;}return v/.97;}
+float fbm3(vec3 p){float v=0.,a=.5;for(int i=0;i<3;i++){v+=a*n3(p);p=p*2.07+vec3(4.1,2.3,7.9);a*=.5;}return v/.875;}
+`;
+
+// ---- the sun: boiling surface, limb darkening, animated corona
+const SUNR=7.6;
+const sun=new THREE.Mesh(new THREE.SphereGeometry(SUNR,96,64),new THREE.ShaderMaterial({uniforms:{time:T},extensions:{derivatives:true},
+ vertexShader:`varying vec3 vP;varying vec3 vN;varying vec3 vV;void main(){vP=position;vN=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`,
+ fragmentShader:NOISE+`uniform float time;varying vec3 vP;varying vec3 vN;varying vec3 vV;
+ void main(){vec3 p=normalize(vP);
+  float ps=length(fwidth(p))*.7;
+  float n=fbmL(p*3.+vec3(time*.06,time*.04,-time*.05),3.*ps);
+  float g=fbmL(p*9.-vec3(time*.09),9.*ps);
+  float spots=smoothstep(.63,.72,fbmL(p*2.1+11.,2.1*ps))*.4;
+  float mu=max(dot(normalize(vN),normalize(vV)),0.);
+  vec3 c=mix(vec3(1.,.4,.05),vec3(1.,.82,.36),n);
+  c=mix(c,vec3(1.,.97,.8),smoothstep(.5,.8,g)*.55);
+  c*=1.-spots;
+  c*=.6+.55*pow(mu,.45);
+  c+=vec3(1.,.5,.12)*pow(1.-mu,3.)*.6;
+  gl_FragColor=vec4(c*1.22,1.);}`}));
+S.add(sun);
+// The sun's glow is drawn on flat sheets that always face the camera. For depth they count as lying well behind the sun,
+// so the little planets that circle close to it are never washed out or cut through by the glow, from any angle.
+const GLOWBACK='20.';
+const corona=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.ShaderMaterial({uniforms:{time:T,r0:{value:SUNR/31}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+ vertexShader:`varying vec2 vU;void main(){vU=uv;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;vec4 pz=projectionMatrix*(mv+vec4(0.,0.,-GLOWBACK,0.));gl_Position.z=pz.z/pz.w*gl_Position.w;}`.replace('GLOWBACK',GLOWBACK),
+ fragmentShader:NOISE+`uniform float time;uniform float r0;varying vec2 vU;
+ void main(){vec2 q=vU*2.-1.;float r=length(q);float a=atan(q.y,q.x);vec3 d=vec3(cos(a),sin(a),0.);
+  if(r>.99)discard;
+  float ray=.62*n3(d*2.4+vec3(0.,0.,time*.1))+.38*n3(d*5.1+vec3(3.,1.,-time*.13));float ray2=.6*n3(d*6.5+vec3(0.,0.,-time*.17))+.4*n3(d*13.+vec3(1.,5.,time*.21));
+  float x=max(r-r0,0.);
+  float core=exp(-x*10.)*.85;
+  float st=exp(-x*(2.6+4.2*ray))*(.16+.7*ray2*ray);
+  float i=(core+st)*smoothstep(1.,.55,r);
+  gl_FragColor=vec4(mix(vec3(1.,.42,.1),vec3(1.,.86,.52),clamp(core*1.4,0.,1.))*i,1.);}`}));
+corona.scale.setScalar(62);corona.renderOrder=2;S.add(corona);
+const sunGlow=[glow(0xffb347,46,.6),glow(0xff7a2a,120,.15)];
+sunGlow.forEach(s=>{s.material.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('gl_Position = projectionMatrix * mvPosition;','gl_Position = projectionMatrix * mvPosition;\n\tvec4 pz = projectionMatrix * ( mvPosition + vec4( 0.0, 0.0, - '+GLOWBACK+', 0.0 ) );\n\tgl_Position.z = pz.z / pz.w * gl_Position.w;')};S.add(s)});
+
+// ---- planets: one shader, five looks
+const PVERT=`varying vec3 vObj;varying vec3 vWN;varying vec3 vWP;void main(){vObj=position;vec4 wp=modelMatrix*vec4(position,1.);vWP=wp.xyz;vWN=normalize((modelMatrix*vec4(normal,0.)).xyz);gl_Position=projectionMatrix*viewMatrix*wp;}`;
+const PFRAG=`uniform float time,uSeed,uP1,uP2,uBump,uAtm,uAmb;uniform vec3 uA,uB,uC,uGlow;
+varying vec3 vObj;varying vec3 vWN;varying vec3 vWP;`+NOISE+`
+#if PTYPE==0
+uniform mat4 modelMatrix;
+float relief(vec3 q){return fbm3(q*2.3+uSeed*1.3);}
+#endif
+#if PTYPE==3
+float craters(vec3 p,float amp){vec3 i=floor(p),f=fract(p);float hs=0.;
+ for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){
+  vec3 g=vec3(float(x),float(y),float(z));vec3 c=i+g;float id=hash(c+7.7);
+  if(id>.3){vec3 o=vec3(hash(c),hash(c+17.3),hash(c+41.7));float r=.2+.22*id;float t=length(g+o-f)/r;
+   if(t<1.7){float u=(t-1.)/.17;hs+=-.75*(1.-min(t*t,1.))+.34*exp(-u*u);}}}
+ return hs*amp;}
+#endif
+vec3 bumpN(vec3 N,vec3 P,float h){vec3 dpx=dFdx(P),dpy=dFdy(P);float hx=dFdx(h),hy=dFdy(h);vec3 r1=cross(dpy,N),r2=cross(N,dpx);float det=dot(dpx,r1);vec3 grad=sign(det)*(hx*r1+hy*r2);return normalize(abs(det)*N-grad);}
+void main(){
+ vec3 p=normalize(vObj);vec3 N=normalize(vWN);vec3 L=normalize(-vWP);vec3 V=normalize(cameraPosition-vWP);
+ float ndl0=dot(N,L);float ps=length(fwidth(p))*.7;
+ vec3 col=vec3(0.);vec3 emis=vec3(0.);float spec=0.;float h=0.;vec3 Nb=N;
+#if PTYPE==0
+ float e=fbmL(p*1.9+uSeed,1.9*ps);
+ float d2=fbmL(p*5.6+uSeed*1.7,5.6*ps);
+ float el=e+(d2-.5)*.2;
+ float land=smoothstep(uP1,uP1+.03,el);
+ vec3 sea=mix(uA*.32,uA,smoothstep(uP1-.22,uP1,el));
+ sea=mix(sea,uA*1.5+vec3(.05,.12,.1),smoothstep(uP1-.035,uP1,el)*.5);
+ float tex=fbmL(p*12.+3.1,12.*ps);
+ vec3 gr=mix(uB,uC,smoothstep(uP1+.02,uP1+.17,el));
+ gr*=.72+.5*tex;
+ col=mix(sea,gr,land);
+ float ice=smoothstep(.76,.9,abs(p.y)+(d2-.5)*.28);
+ col=mix(col,vec3(.93,.97,1.),ice);
+ spec=(1.-land)*(1.-ice)*.8;
+ vec3 cp=p;float ang=time*.011;float ca=cos(ang),sa=sin(ang);cp.xz=mat2(ca,-sa,sa,ca)*cp.xz;
+ float cl=fbmL(cp*3.1+vec3(0.,uSeed*3.,0.)+(fbm3(cp*6.5+time*.01)-.5)*.9*clamp(1.6-6.5*ps*3.2,0.,1.),3.1*ps);
+ cl=smoothstep(uP2,uP2+.2,cl);
+ col=mix(col,vec3(1.),cl*.9);spec*=1.-cl;
+ vec3 rf=abs(p.y)>.95?vec3(1.,0.,0.):vec3(0.,1.,0.);vec3 t1=normalize(cross(p,rf));vec3 t2=cross(p,t1);
+ float h0=relief(p);float hx=(relief(normalize(p+t1*.012))-h0)/.012;float hy=(relief(normalize(p+t2*.012))-h0)/.012;
+ Nb=normalize(N-uBump*land*(1.-cl*.85)*(1.-ice)*clamp(1.6-9.*ps*3.2,0.,1.)*(hx*normalize((modelMatrix*vec4(t1,0.)).xyz)+hy*normalize((modelMatrix*vec4(t2,0.)).xyz)));
+ float city=clamp(1.6-44.*ps*3.2,0.,1.)*smoothstep(.8,.93,n3(p*44.+uSeed))*smoothstep(.45,.6,n3(p*7.+uSeed*2.))*land*(1.-ice)*(1.-cl)*smoothstep(.08,-.22,ndl0);
+ emis=vec3(1.,.78,.42)*city*.8;
+#elif PTYPE==1
+ float turb=fbmL(p*vec3(2.2,6.,2.2)+uSeed,6.*ps);
+ float lat=p.y+(turb-.5)*.15;
+ float sh=sin(lat*uP1*.5)*time*.012;float cs=cos(sh),sn=sin(sh);
+ vec3 q=p;q.xz=mat2(cs,-sn,sn,cs)*q.xz;
+ float b=sin(lat*uP1)+.5*sin(lat*uP1*2.37+1.3)*clamp(1.6-uP1*.38*ps*3.2,0.,1.)+.25*sin(lat*uP1*5.1+.7)*clamp(1.6-uP1*.81*ps*3.2,0.,1.);
+ float t=clamp(.5+.32*b,0.,1.);
+ float streak=fbmL(vec3(q.x*2.6,lat*30.,q.z*2.6)+uSeed*2.,30.*ps);
+ col=mix(uA,uB,t);
+ col=mix(col,uC,smoothstep(.5,.82,streak)*.55*(.35+.65*t));
+ col*=.84+.3*fbmL(q*vec3(5.,22.,5.)+4.,22.*ps);
+ vec3 sc=normalize(vec3(.55,-.3,.78));vec3 dv=q-sc;float sd=length(dv*vec3(1.,2.1,1.));
+ float st=smoothstep(.36,.1,sd)*uP2;
+ float sw=mix(.5,.5+.5*sin(sd*44.-time*.6+atan(dv.y,dv.x)*2.),clamp(1.6-7.*ps*3.2,0.,1.));
+ col=mix(col,mix(uC,uB,sw*.55),st);
+ col*=1.-.32*smoothstep(.62,1.,abs(p.y));
+ spec=.05;
+#elif PTYPE==2
+ vec3 w=p*1.5+uSeed;
+ vec3 wp=vec3(fbm3(w+vec3(0.,time*.012,0.)),fbm3(w+5.2),fbm3(w+9.1+vec3(time*.009,0.,0.)));
+ vec3 q=p*2.1+(wp-.5)*2.7;q.y*=1.7;
+ float f=fbmL(q,3.*ps);float f2=fbmL(q*2.3+wp*2.,7.*ps);
+ col=mix(uA,uB,smoothstep(.34,.66,f));
+ col=mix(col,uC,smoothstep(.5,.78,f2)*.8);
+ col=mix(col,vec3(1.,.87,.55),smoothstep(.66,.84,f)*uP2);
+ col*=.88+.26*f2;col*=1.-.28*smoothstep(.62,1.,abs(p.y));
+ spec=.05;
+#elif PTYPE==3
+ float base=fbmL(p*2.2+uSeed,2.2*ps);float fine=fbmL(p*13.+uSeed*2.,13.*ps);
+ h=craters((p+uSeed*.1)*2.5,1.)*smoothstep(1.5,4.,.3/(2.5*ps))+craters((p+3.7)*6.,.5)*smoothstep(1.5,4.,.3/(6.*ps))+craters((p+9.1)*12.,.24)*smoothstep(1.5,4.,.3/(12.*ps))+(fine-.5)*.22+(base-.5)*.5;
+ float mare=smoothstep(.5,.6,fbmL(p*1.25+uSeed*4.,1.25*ps));
+ col=mix(uA,uB,clamp(.52+h*.62+(fine-.5)*.5,0.,1.));
+ col=mix(col,uC,mare*.62);
+ spec=.06;
+#else
+ float n=fbmL(p*2.4+uSeed,2.4*ps);
+ float r1=abs(fbmL(p*3.5+uSeed*2.+vec3(0.,time*.006,0.),3.5*ps)*2.-1.);
+ float r2=abs(fbmL(p*8.3+7.3,8.3*ps)*2.-1.);
+ float gl=clamp(smoothstep(.1,0.,r1)+smoothstep(.08,0.,r2)*.55,0.,1.);
+ float pools=smoothstep(.61+uP1,.7+uP1,n);
+ gl=max(gl,pools*.9);
+ vec3 crust=mix(uA,uB,fbmL(p*9.+2.,9.*ps))*(.6+.7*n);
+ col=crust*(1.-gl*.85);
+ float pulse=.8+.2*sin(time*.9+n*14.);
+ emis=mix(uC,vec3(1.,.82,.32),gl*gl)*gl*pulse*1.3;
+ h=-gl*.7+(fbmL(p*15.,15.*ps)-.5)*.4+n*.4;
+ spec=.1;
+#endif
+#if PTYPE==3||PTYPE==4
+ Nb=bumpN(N,vWP,h*uBump);
+#endif
+ float ndl=dot(Nb,L);
+ float day=smoothstep(-.2,.55,ndl);
+ float hd=max(dot(Nb,V),0.);
+ vec3 c=col*(uAmb+1.02*day+.4*hd*hd);
+ c+=spec*pow(max(dot(Nb,normalize(L+V)),0.),46.)*smoothstep(0.,.2,ndl0)*vec3(1.,.95,.85);
+ float fr=pow(1.-max(dot(N,V),0.),2.6);
+ c+=uGlow*fr*(.14+.6*smoothstep(-.4,.5,ndl0))*uAtm;
+ c+=emis;
+ c=1.-exp(-c*1.35);
+ gl_FragColor=vec4(c,1.);
+}`;
+function planetMat(L,sd){return new THREE.ShaderMaterial({defines:{PTYPE:L.t},extensions:{derivatives:true},vertexShader:PVERT,fragmentShader:PFRAG,
+ uniforms:{time:T,uSeed:{value:sd},uP1:{value:L.p1||0},uP2:{value:L.p2||0},uBump:{value:L.bump||0},uAtm:{value:L.atm},uAmb:{value:L.amb||.13},uA:{value:new THREE.Color(L.a)},uB:{value:new THREE.Color(L.b)},uC:{value:new THREE.Color(L.c)},uGlow:{value:new THREE.Color(L.glow)}}})}
+function atmoMat(color,k){return new THREE.ShaderMaterial({uniforms:{c:{value:new THREE.Color(color)},k:{value:k}},transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.BackSide,
+ vertexShader:`varying vec3 vWN;varying vec3 vWP;void main(){vec4 wp=modelMatrix*vec4(position,1.);vWP=wp.xyz;vWN=normalize((modelMatrix*vec4(normal,0.)).xyz);gl_Position=projectionMatrix*viewMatrix*wp;}`,
+ fragmentShader:`uniform vec3 c;uniform float k;varying vec3 vWN;varying vec3 vWP;void main(){vec3 N=normalize(vWN),V=normalize(cameraPosition-vWP),L=normalize(-vWP);float d=abs(dot(N,V));float i=pow(smoothstep(0.,.5,d),2.)*.9;float s=.35+.65*smoothstep(-.6,.5,dot(N,L));gl_FragColor=vec4(c*i*s*k,1.);}`})}
+function ringMat(rad,ca,cb){return new THREE.ShaderMaterial({extensions:{derivatives:true},uniforms:{uA:{value:new THREE.Color(ca)},uB:{value:new THREE.Color(cb)},uCen:{value:new V3()},uR:{value:rad}},transparent:true,depthWrite:false,side:THREE.DoubleSide,
+ vertexShader:`varying vec3 vP;varying vec3 vWP;void main(){vP=position;vec4 wp=modelMatrix*vec4(position,1.);vWP=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}`,
+ fragmentShader:`uniform vec3 uA,uB,uCen;uniform float uR;varying vec3 vP;varying vec3 vWP;
+ float h1(float x){return fract(sin(x*127.1)*43758.5453);}
+ float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h1(i),h1(i+1.),f);}
+ void main(){float t=(length(vP.xy)-1.38)/1.02;
+  float fw=fwidth(t);
+  float b=.55*mix(.5,n1(t*26.),clamp(1.6-fw*26.*3.2,0.,1.))+.3*mix(.5,n1(t*71.),clamp(1.6-fw*71.*3.2,0.,1.))+.15*mix(.5,n1(t*160.),clamp(1.6-fw*160.*3.2,0.,1.));
+  float gap=smoothstep(0.,.025+fw,abs(t-.58)-.03)*mix(1.,smoothstep(0.,.012+fw,abs(t-.86)-.012),clamp(1.6-fw*40.*3.2,0.,1.));
+  float a=smoothstep(0.,.05,t)*smoothstep(1.,.93,t)*(.3+.7*b)*gap;
+  vec3 col=mix(uB,uA,b);
+  vec3 d=normalize(-vWP);vec3 oc=vWP-uCen;float bb=dot(oc,d);float disc=bb*bb-(dot(oc,oc)-uR*uR);
+  float shd=bb<0.?smoothstep(-.056,.078,disc/(uR*uR)):0.;
+  col*=1.-.8*shd;
+  gl_FragColor=vec4(col,a*.95);}`})}
+
+// ---- satellites: each one is a single mesh. The spacecraft (gold body, solar wings, dish) and the little ringed
+// calendar moon are merged models that share one small texture atlas; a second atlas says which parts glow in the satellite's own colour
+const AT=512;
+const cellUV=(x,y,w,h,p)=>[(x+p)/AT,1-(y+h-p)/AT,(x+w-p)/AT,1-(y+p)/AT];
+const CELL={foil:cellUV(0,0,192,192,4),wing:cellUV(192,0,192,192,4),dish:cellUV(384,0,128,64,4),dark:cellUV(384,64,64,64,14),black:cellUV(448,64,64,64,14),tip:cellUV(384,128,64,64,14),calp:cellUV(0,192,256,128,4),calr:cellUV(256,192,256,64,4)};
+const bands=(g,x,y,w,h,list)=>{let yy=y;list.forEach(q=>{g.fillStyle=q[0];g.fillRect(x,yy,w,h*q[1]+1);yy+=h*q[1]})};
+const atlasTex=canvasTex(AT,AT,g=>{
+ g.fillStyle='#1b2030';g.fillRect(0,0,AT,AT);
+ g.fillStyle='#b07c1e';g.fillRect(0,0,192,192);g.save();g.beginPath();g.rect(0,0,192,192);g.clip();
+ for(let i=0;i<420;i++){const x=rnd()*192,y=rnd()*192,z=6+rnd()*24;g.fillStyle=`rgba(${rnd()<.55?'255,224,138':'74,44,6'},${.07+rnd()*.17})`;g.beginPath();g.moveTo(x,y);g.lineTo(x+z,y+rnd()*z);g.lineTo(x+rnd()*z,y+z);g.fill()}
+ g.strokeStyle='rgba(52,30,4,.6)';g.lineWidth=3;g.strokeRect(8,8,176,176);g.beginPath();g.moveTo(96,8);g.lineTo(96,184);g.moveTo(8,119);g.lineTo(184,119);g.stroke();g.restore();
+ g.fillStyle='#070d24';g.fillRect(192,0,192,192);
+ for(let x=0;x<6;x++)for(let y=0;y<6;y++){g.fillStyle=(x+y)%2?'#0b1746':'#0f1f5c';g.fillRect(196+x*31,4+y*31,27,27);g.fillStyle='rgba(140,180,255,.12)';g.fillRect(196+x*31,4+y*31,27,7)}
+ g.strokeStyle='rgba(214,226,255,.8)';g.lineWidth=4;g.strokeRect(195,3,186,186);
+ g.fillStyle='#eef1f8';g.fillRect(384,0,128,64);g.fillStyle='#c2c9d8';for(const y of[14,30,46])g.fillRect(384,y,128,2);g.fillStyle='#9aa3b8';g.fillRect(384,60,128,4);
+ g.fillStyle='#7b8399';g.fillRect(384,64,64,64);g.fillStyle='#1b2030';g.fillRect(448,64,64,64);g.fillStyle='#ffffff';g.fillRect(384,128,64,64);
+ bands(g,0,192,256,128,[['#dff6ff',.1],['#2a86b8',.1],['#5ad1ff',.14],['#0f5f8a',.08],['#8fe3ff',.16],['#1f7fae',.1],['#5ad1ff',.12],['#0f5f8a',.1],['#dff6ff',.1]]);
+ bands(g,256,192,256,64,[['#2f7fae',.14],['#dff6ff',.2],['#7fd0f5',.1],['#10324a',.08],['#dff6ff',.24],['#5ab4de',.24]]);
+});
+const atlasGlow=canvasTex(AT,AT,g=>{
+ g.fillStyle='#000';g.fillRect(0,0,AT,AT);
+ g.fillStyle='#262626';g.fillRect(0,0,192,192);
+ g.fillStyle='#161616';g.fillRect(192,0,192,192);
+ for(let x=0;x<6;x++)for(let y=0;y<6;y++){g.fillStyle=(x+y)%2?'#a2a2a2':'#c4c4c4';g.fillRect(196+x*31,4+y*31,27,27)}
+ g.fillStyle='#1e1e1e';g.fillRect(384,0,128,64);
+ g.fillStyle='#ffffff';g.fillRect(384,128,64,64);
+ bands(g,0,192,256,128,[['#8a8a8a',.1],['#3c3c3c',.1],['#707070',.14],['#2a2a2a',.08],['#8f8f8f',.16],['#484848',.1],['#707070',.12],['#2a2a2a',.1],['#8a8a8a',.1]]);
+ bands(g,256,192,256,64,[['#505050',.14],['#b0b0b0',.2],['#808080',.1],['#101010',.08],['#b8b8b8',.24],['#787878',.24]]);
+});
+const M4=(px,py,pz,rx,ry,rz)=>new THREE.Matrix4().compose(new V3(px,py,pz),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx||0,ry||0,rz||0)),new V3(1,1,1));
+function mergeParts(parts){
+ const P=[],N=[],U=[];
+ parts.forEach(q=>{
+  const g=q[0].index?q[0].toNonIndexed():q[0].clone(),c=q[1];if(q[2])g.applyMatrix4(q[2]);
+  const p=g.attributes.position.array,n=g.attributes.normal.array,u=g.attributes.uv.array;
+  for(let i=0;i<p.length;i++){P.push(p[i]);N.push(n[i])}
+  for(let i=0;i<u.length;i+=2)U.push(c[0]+u[i]*(c[2]-c[0]),c[1]+u[i+1]*(c[3]-c[1]));
+  g.dispose();if(g!==q[0])q[0].dispose();
+ });
+ const out=new THREE.BufferGeometry();
+ out.setAttribute('position',new THREE.Float32BufferAttribute(P,3));out.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));out.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));
+ out.computeBoundingSphere();return out;
+}
+const HP=Math.PI/2;
+const craftGeo=(()=>{
+ const wing=()=>new THREE.BoxGeometry(.5,.022,.46),parts=[
+  [new THREE.BoxGeometry(.42,.42,.64),CELL.foil],
+  [new THREE.CylinderGeometry(.022,.022,2.72,6),CELL.dark,M4(0,0,0,0,0,HP)],
+  [new THREE.LatheGeometry(Array.from({length:8},(_,j)=>{const r=j/7*.36;return new THREE.Vector2(r,r*r*1.25)}),24),CELL.dish,M4(0,0,.33,HP)],
+  [new THREE.TorusGeometry(.36,.014,5,24),CELL.dark,M4(0,0,.492)],
+  [new THREE.CylinderGeometry(.012,.012,.3,5),CELL.dark,M4(0,0,.48,HP)],
+  [new THREE.SphereGeometry(.07,10,8),CELL.tip,M4(0,0,.65)],
+  [new THREE.CylinderGeometry(.01,.01,.42,5),CELL.dark,M4(.12,.42,-.18)],
+  [new THREE.SphereGeometry(.045,8,6),CELL.tip,M4(.12,.65,-.18)],
+  [new THREE.CylinderGeometry(.06,.075,.2,12),CELL.black,M4(-.1,.3,.1)],
+  [new THREE.BoxGeometry(.16,.1,.2),CELL.black,M4(.08,-.26,.05)],
+  [new THREE.ConeGeometry(.12,.18,14,1,true),CELL.dark,M4(0,0,-.41,-HP)]];
+ [-1,1].forEach(d=>{[.56,1.1].forEach(x=>parts.push([wing(),CELL.wing,M4(d*x,0,0,.42)]));parts.push([new THREE.BoxGeometry(.1,.03,.2),CELL.dark,M4(d*.27,0,0)])});
+ return mergeParts(parts);
+})();
+const moonGeo=(()=>{
+ const rg=new THREE.RingGeometry(.74,1.16,48,1),p=rg.attributes.position,u=rg.attributes.uv;
+ for(let i=0;i<p.count;i++)u.setXY(i,.5,(Math.hypot(p.getX(i),p.getY(i))-.74)/.42);
+ return mergeParts([[new THREE.SphereGeometry(.54,24,16),CELL.calp],[rg,CELL.calr,M4(0,0,0,HP-.42,0,.2)]]);
+})();
+const satHitGeo=new THREE.SphereGeometry(1.3,10,8),hitMat=new THREE.MeshBasicMaterial({visible:false});
+// one material and one soft halo per kind of satellite, shared by every planet
+const satMats=SATLIST.map(s=>new THREE.MeshStandardMaterial({map:atlasTex,emissiveMap:atlasGlow,emissive:new THREE.Color(s.color),emissiveIntensity:s.cc?.7:.95,roughness:.46,metalness:s.cc?.05:.3,side:THREE.DoubleSide}));
+const haloMats=SATLIST.map(s=>new THREE.SpriteMaterial({map:glowTex,color:s.color,transparent:true,opacity:.36,blending:THREE.AdditiveBlending,depthWrite:false}));
+
+// ---- the system: everything that orbits lives in one group, so the whole orbit can stand tall on phones
+const sys=new THREE.Group();S.add(sys);
+const ORBIT=42,EXT=ORBIT+10.5,SATS=.95;
+{const pts=[];for(let i=0;i<=256;i++){const a=i/256*TAU;pts.push(new V3(Math.cos(a)*ORBIT,0,Math.sin(a)*ORBIT))}
+ const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineDashedMaterial({color:0x9db2ff,transparent:true,opacity:.34,dashSize:.9,gapSize:.7,depthWrite:false}));ln.computeLineDistances();sys.add(ln);
+}
+const belt=(()=>{const pos=[],col=[];for(let i=0;i<1500;i++){const a=rnd()*TAU,r=24.5+(rnd()+rnd()+rnd()-1.5)*4.2,y=(rnd()+rnd()-1)*1.1;pos.push(Math.cos(a)*r,y,Math.sin(a)*r);const w=.4+rnd()*.6;col.push(w,w*.86,w*.66)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+ const b=new THREE.Points(g,new THREE.PointsMaterial({size:.5,map:glowTex,vertexColors:true,transparent:true,opacity:.6,depthWrite:false,blending:THREE.AdditiveBlending,sizeAttenuation:true}));sys.add(b);return b})();
+const beamGeo=new THREE.CylinderGeometry(1,1,1,14,1,true);beamGeo.translate(0,.5,0);
+function beamMat(color){return new THREE.ShaderMaterial({uniforms:{c:{value:new THREE.Color(color)},time:T,k:{value:1}},transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,
+ vertexShader:`varying vec2 vU;varying vec3 vN;varying vec3 vV;varying float vD;void main(){vU=uv;vN=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);vV=normalize(-mv.xyz);vD=-mv.z;gl_Position=projectionMatrix*mv;}`,
+ fragmentShader:`uniform vec3 c;uniform float time;uniform float k;varying vec2 vU;varying vec3 vN;varying vec3 vV;varying float vD;
+ void main(){float edge=pow(abs(dot(normalize(vN),normalize(vV))),1.6);float y=vU.y;
+  float f1=fract(y*3.-time*.5),f2=fract(y*1.7-time*.31+.4);
+  float p1=pow(smoothstep(.45,.92,f1)*smoothstep(1.,.92,f1),2.);float p2=pow(smoothstep(.6,.95,f2)*smoothstep(1.,.95,f2),2.)*.7;
+  float a=(.3+1.15*p1+p2)*edge*smoothstep(0.,.05,y)*smoothstep(1.,.84,y)*k*smoothstep(4.,20.,vD);
+  gl_FragColor=vec4(mix(vec3(1.,.82,.5),c,smoothstep(0.,.75,y)),a);}`})}
+
+const labels=[],lbox=document.getElementById('labels'),pick=[],lbs=[];let lbStamp=1;
+function label(obj,text,cls,css,rad,gap,fn,no){
+ const el=document.createElement('div');el.className='lb '+cls;el.setAttribute('role','button');el.tabIndex=0;el.setAttribute('aria-label',text);
+ if(css){el.style.color=css;el.appendChild(document.createElement('i'))}
+ if(no){const n=document.createElement('b');n.textContent=no;el.appendChild(n)}
+ const sp=document.createElement('span');sp.textContent=text;el.appendChild(sp);
+ el.onclick=fn;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}};
+ lbox.appendChild(el);el._l={obj,el,rad,gap,vis:null,host:null,occ:false,off:0,x:0,y:0,ty:0,w:0,h:0,stamp:0};labels.push(el._l);return el;
+}
+const unitSphere=new THREE.SphereGeometry(1,96,64),miniSphere=new THREE.SphereGeometry(1,48,32),miniRing=new THREE.RingGeometry(1.38,2.4,72,1),hitSphere=new THREE.SphereGeometry(1.08,16,12);
+const unitCircle=new THREE.BufferGeometry().setFromPoints(Array.from({length:128},(_,j)=>new V3(Math.cos(j/128*TAU),0,Math.sin(j/128*TAU))));
+// every body: the sun (index 0) and the seven planets. The sun and the five products each carry nine satellites
+// on three shared orbits (spacecraft around the products, little planets around the sun); the two calendar planets carry rings instead.
+const bodies=BODIES.map((B,i)=>{
+ const rad=B.rad,g=new THREE.Group();(B.sun?S:sys).add(g);
+ const o={g,rad,sun:!!B.sun,sats:[],orbits:[],ss:B.sun?1.5:1,ext:rad,a:-HP+(i-1)/(BODIES.length-1)*TAU,rot:0,hov:0,selK:0,satK:1,bk:1,rings:null};
+ if(!B.sun){
+  const L=B.look,tiltG=new THREE.Group();tiltG.rotation.set(L.rings?.42:0,0,L.ax);g.add(tiltG);
+  const body=new THREE.Mesh(unitSphere,planetMat(L,3.7+i*5.13));body.scale.setScalar(rad);tiltG.add(body);
+  const atmo=new THREE.Mesh(unitSphere,atmoMat(L.glow,L.atm));atmo.scale.setScalar(rad*1.16);tiltG.add(atmo);
+  o.haloOp=.2;o.halo=glow(B.color,rad*5.6,o.haloOp);g.add(o.halo);
+  if(L.rings){o.rings=ringMat(rad,L.rings[0],L.rings[1]);const rg=new THREE.Mesh(new THREE.RingGeometry(1.38,2.4,160,1),o.rings);rg.rotation.x=HP;rg.scale.setScalar(rad);tiltG.add(rg)}
+  o.bm=beamMat(B.color);o.beam=new THREE.Mesh(beamGeo,o.bm);sys.add(o.beam);
+  Object.assign(o,{tiltG,body,rot:L.rot});
+ }
+ const hit=new THREE.Mesh(hitSphere,hitMat);hit.scale.setScalar(rad*(B.sun?.93:1));hit.userData={p:i,s:null};g.add(hit);pick.push(hit);
+ o.lb=B.sun?label(g,B.name,'sun',null,rad,8,()=>select(i)):label(g,B.name,'',B.css,rad*1.04,7,()=>select(i));
+ if(B.cal){const em=document.createElement('em');em.hidden=true;em.innerHTML=IC.cal+'<span></span>';o.lb.appendChild(em)}
+ else{
+  for(let q=0;q<3;q++){
+   const piv=new THREE.Group();piv.rotation.set((rnd()-.5)*(B.sun?.5:.9),rnd()*TAU,(rnd()-.5)*(B.sun?.4:.7));g.add(piv);
+   const r=B.sun?11.6+q*2.5:rad+2.1+q*1.4,lm=new THREE.LineBasicMaterial({color:B.color,transparent:true,opacity:.16,depthWrite:false});
+   const ln=new THREE.LineLoop(unitCircle,lm);ln.scale.setScalar(r);piv.add(ln);
+   o.orbits.push({piv,r,lm,a:rnd()*TAU,sp:(B.sun?.13:.36)-q*(B.sun?.025:.07)+rnd()*.03,hk:0});o.ext=r+1.5;
+  }
+  SATLIST.forEach((s,k)=>{
+   // rr / rl: how far out the aiming ring and the end of the dotted line sit; gk: how much it grows when picked
+   const ob=o.orbits[k%3],q={ob,off:Math.floor(k/3)*TAU/3,k:0,cc:!!s.cc,body:null,ring:null,rad:0,rot:0,rr:1.45,rl:.5,gk:.45};
+   let m,lr=.72,hz=2.8;
+   if(B.sun&&s.mini){ // around the sun the platforms are little planets of its own, not spacecraft
+    const L=s.mini,tg=new THREE.Group();m=new THREE.Group();tg.rotation.z=L.ax;m.add(tg);
+    q.body=new THREE.Mesh(miniSphere,planetMat(L,11.3+k*4.7));q.body.scale.setScalar(L.r);tg.add(q.body);
+    const at=new THREE.Mesh(miniSphere,atmoMat(L.glow,L.atm));at.scale.setScalar(L.r*1.16);tg.add(at);
+    Object.assign(q,{rot:L.rot,rr:L.r*1.32,rl:L.r,gk:.22});lr=L.r+.06;hz=L.r*4.3;
+    if(L.rings){tg.rotation.x=.42;q.ring=ringMat(L.r,L.rings[0],L.rings[1]);q.rad=L.r;q.rr=L.r*2.55;hz=L.r*5.4;
+     const rg=new THREE.Mesh(miniRing,q.ring);rg.rotation.x=HP;rg.scale.setScalar(L.r);tg.add(rg)}
+   }else m=new THREE.Mesh(s.cc?moonGeo:craftGeo,satMats[k]);
+   ob.piv.add(m);
+   const hs=new THREE.Sprite(haloMats[k]);hs.scale.setScalar(hz);m.add(hs);
+   const h=new THREE.Mesh(satHitGeo,hitMat);h.userData={p:i,s:k};m.add(h);pick.push(h);
+   q.m=m;q.lb=label(m,s.name,'sat hide',s.css,lr,8,()=>select(i,k),k+1);o.sats.push(q);
+  });
+ }
+ o.sats.forEach(s=>{s.lb._l.host=o});
+ return o;
+});
+const planets=bodies.slice(1);
+
+// ---- click ripples
+const ringTex=canvasTex(256,256,g=>{g.strokeStyle='#fff';g.shadowColor='#fff';g.shadowBlur=10;g.lineWidth=2.5;g.beginPath();g.arc(128,128,112,0,TAU);g.stroke()});
+const ripples=[0,1,2].map(()=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:ringTex,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false}));s.visible=false;S.add(s);return {s,t:1,size:1,obj:null}});
+let ripN=0;
+function ripple(obj,size,color){const r=ripples[ripN++%3];r.t=0;r.size=size;r.obj=obj;r.s.material.color.set(color);r.s.visible=true}
+
+let dpr=DPR,fAvg=.016,fN=0;const auto=!navigator.webdriver;
+// ---- layout: wide orbit on wide screens, tall orbit on tall screens
+const HOME=new V3(),ORIGIN=new V3(),nrm=new V3(0,1,0),ZAX=new V3(0,0,1),tmp=new V3(),tmp2=new V3(),tA=new V3(),tB=new V3(),UP=new V3(0,1,0);
+let tilt=0,tiltT=0,homeOffY=0,homeOffX=0,lastW=0,lastH=0,lastNar=false;
+const fitCam=new THREE.PerspectiveCamera(46,1,.1,9000);
+const tanH=()=>Math.tan(cam.fov*DEG/2),ppu=d=>innerHeight/(2*tanH()*d);
+function computeLayout(){
+ const W=innerWidth,H=innerHeight,asp=W/H,nar=W<=760;
+ const k=clamp((1.22-asp)/(1.22-.74),0,1),ks=k*k*(3-2*k),tl=ks*84*DEG,el=(27-8*ks)*DEG;
+ const dir=new V3(0,Math.sin(el),Math.cos(el)).applyAxisAngle(ZAX,tl);
+ const top=nar?96:34,bot=nar?16:0,bx=nar?.93:.93,by=(H-top-bot)/H*(nar?.94:.86);
+ fitCam.fov=cam.fov;fitCam.aspect=asp;fitCam.updateProjectionMatrix();
+ const pts=[];for(let j=0;j<36;j++){const a=j/36*TAU,cx=Math.cos(a),sz=Math.sin(a);for(const q of[[EXT,0],[ORBIT,8],[ORBIT,-8]])pts.push(new V3(cx*q[0],q[1],sz*q[0]).applyAxisAngle(ZAX,tl))}
+ const box=d=>{fitCam.position.copy(dir).multiplyScalar(d);fitCam.lookAt(0,0,0);fitCam.updateMatrixWorld();fitCam.matrixWorldInverse.copy(fitCam.matrixWorld).invert();
+  let x0=9,x1=-9,y0=9,y1=-9;for(const q of pts){tmp.copy(q).project(fitCam);x0=Math.min(x0,tmp.x);x1=Math.max(x1,tmp.x);y0=Math.min(y0,tmp.y);y1=Math.max(y1,tmp.y)}return [x0,x1,y0,y1]};
+ let lo=30,hi=900;
+ for(let it=0;it<24;it++){const d=(lo+hi)/2,b=box(d);if((b[1]-b[0])/2<=bx&&(b[3]-b[2])/2<=by)hi=d;else lo=d}
+ const b=box(hi);
+ return {tilt:tl,home:dir.clone().multiplyScalar(hi),offX:(b[0]+b[1])/2*W/2,offY:-(b[2]+b[3])/2*H/2-(top-bot)/2};
+}
+function fitDist(e,min){const W=innerWidth,H=innerHeight,nar=W<=760,fw=nar?W:Math.max(320,W-panelW()-48),fh=nar?Math.max(200,H-sheetH()-62):H;return Math.max(min,e*H/(tanH()*.9*Math.min(fw,fh)))}
+function clampDir(v){v.normalize();const lim=.72;if(Math.abs(v.y)>lim){let hh=Math.hypot(v.x,v.z);if(hh<1e-3){v.x=nrm.x;v.z=nrm.z;hh=Math.hypot(v.x,v.z)||1}const s=Math.sqrt(1-lim*lim)/hh;v.x*=s;v.z*=s;v.y=Math.sign(v.y)*lim}return v}
+function planetPose(i,sgn,distFn){const pl=bodies[i];
+ return [()=>{const c=pl.g.getWorldPosition(new V3()),o=c.clone().normalize(),sd=new V3().crossVectors(nrm,o).normalize();
+   const dir=o.multiplyScalar(-.12).addScaledVector(sd,.95*sgn).addScaledVector(nrm,.3);return c.addScaledVector(clampDir(dir),distFn())},
+  ()=>pl.g.getWorldPosition(new V3())]}
+// the sun is seen from the front, a little from above, far enough back to show all of its satellites
+function sunPose(){return [()=>{const d=new V3(HOME.x,0,HOME.z);if(d.lengthSq()<1e-6)d.set(0,0,1);d.normalize();d.y=.5;return d.normalize().multiplyScalar(fitDist(bodies[0].ext,SUNR*3))},()=>ORIGIN]}
+function satPose(i,k,sgn){const pl=bodies[i],s=pl.sats[k];
+ // a satellite is seen from a little outside its planet. One of the sun's little planets is seen from the side,
+ // leaning toward the sun, so its sunlit half faces the camera and the sun stays at the edge of the view
+ return [()=>{const w=s.m.getWorldPosition(new V3()),c=pl.g.getWorldPosition(new V3()),d=w.clone().sub(c).normalize(),up=pl.sun?UP:nrm;let tg=new V3().crossVectors(d,up);if(tg.lengthSq()<1e-4)tg.set(0,0,1);tg.normalize();
+   const dir=pl.sun?d.multiplyScalar(-.2).addScaledVector(tg,.95*sgn).addScaledVector(up,.28):d.multiplyScalar(.55).addScaledVector(tg,.78*sgn).addScaledVector(up,.3);
+   return w.addScaledVector(clampDir(dir),fitDist(2.4*pl.ss,6.5*pl.ss))},
+  ()=>{const w=s.m.getWorldPosition(new V3()),c=pl.g.getWorldPosition(new V3());return w.lerp(c,pl.sun?.04:.1)}]}
+function nearSide(mk){const a=mk(1)[0](),b=mk(-1)[0]();return a.distanceTo(cam.position)<b.distanceTo(cam.position)?1:-1}
+function fly(){
+ if(auto&&dpr<DPR){dpr=DPR;R.setPixelRatio(dpr);starMat.uniforms.px.value=dpr;fN=0;fAvg=.016}
+ if(sel===null){ctl.minDistance=14;flyCam(()=>HOME,()=>ORIGIN,1700);return}
+ const pl=bodies[sel],wide=tiltT<.35;
+ if(selAcc!==null){ctl.minDistance=2.6;const mk=s=>satPose(sel,selAcc,s),pp=mk(nearSide(mk));flyCam(pp[0],pp[1],1300)}
+ else if(pl.sun){ctl.minDistance=SUNR*1.7;const pp=sunPose();flyCam(pp[0],pp[1],1500)}
+ else{ctl.minDistance=pl.rad*1.9;const mk=s=>planetPose(sel,s,()=>fitDist(pl.ext,pl.rad*4.5)),pp=mk(wide?-1:nearSide(mk));flyCam(pp[0],pp[1],1500)}
+}
+function setRes(v){v=Math.min(v,DPR);if(v===dpr)return;dpr=v;R.setPixelRatio(v);starMat.uniforms.px.value=v;fN=0;fAvg=.016}
+function markLabels(){
+ const i=sel;lbStamp++;
+ bodies.forEach((p,j)=>{p.lb.classList.toggle('dim',i!==null&&j!==i);p.lb.classList.toggle('hide',j===i&&!BODIES[j].cal);
+  p.sats.forEach((s,q)=>{s.lb.classList.toggle('hide',j!==i||calTarget>=0);s.lb.classList.toggle('dim',selAcc!==null&&q!==selAcc);s.lb.classList.toggle('on',j===i&&q===selAcc)})});
+}
+// the two calendar planets show how much is coming up
+function labelCounts(){
+ lbStamp++;
+ bodies.forEach((p,i)=>{const c=BODIES[i].cal;if(!c)return;const em=p.lb.querySelector('em'),n=upcoming(KIND[c].type),w=c==='prod'?'posting time':'making date';em.hidden=!n;em.lastChild.textContent=n;em.title=n+' '+w+(n===1?'':'s')+' coming up'});
+}
+function select(i,k){
+ if(k===undefined)k=null;
+ if(i!==null&&BODIES[i].cal){openCalendar(BODIES[i].cal,null,null,null);return}
+ if(i!==null&&k===CCI){openCalendar('content',BODIES[i].name,null,{i});return}
+ if(calIsOpen)hideCal();
+ calTarget=-1;
+ const prev=sel;sel=i;selAcc=k;
+ if(i!==prev){openQ=null;tab='plan'}
+ mini=false;render();markLabels();
+ if(i!==null&&!reduce){const pl=bodies[i];if(k!==null)ripple(pl.sats[k].m,2.8*pl.ss,SATLIST[k].color);else ripple(pl.g,pl.rad*2.7,BODIES[i].color)}
+ fly();
+}
+// The Production Calendar and the Content Calendar are planets of their own. Opening one flies the camera to it and fades the calendar in over it.
+// A planet's own Content calendar satellite opens the Content Calendar narrowed to that planet, with the camera on that satellite.
+// from: where Back returns to ({i} a planet, {i,k} a satellite, null the full system); leave it out to keep the current one.
+function openCalendar(kind,owner,plat,from){
+ const was=calIsOpen;
+ if(from!==undefined)calBack=from;
+ calKind=kind;calOwner=owner||null;calPlat=plat||null;
+ let pp;
+ if(kind==='content'&&from){
+  const i=from.i,pl=bodies[i];sel=i;selAcc=CCI;calTarget=i;ctl.minDistance=2.6;
+  const mk=s=>satPose(i,CCI,s);pp=mk(nearSide(mk));
+  if(!reduce&&!was)ripple(pl.sats[CCI].m,2.8*pl.ss,SATLIST[CCI].color);
+ }else{
+  const idx=BODIES.findIndex(b=>b.cal===kind),pl=bodies[idx],wide=tiltT<.35,mk=s=>planetPose(idx,s,()=>pl.rad*4.6);
+  sel=idx;selAcc=null;calTarget=idx;ctl.minDistance=pl.rad*1.9;pp=mk(wide?-1:nearSide(mk));
+  if(!reduce&&!was)ripple(pl.g,pl.rad*2.7,BODIES[idx].color);
+ }
+ mini=false;render();markLabels();
+ if(was){renderCal(true);showPill();flyCam(pp[0],pp[1],1400,null,true)}
+ else flyCam(pp[0],pp[1],1500,showCal,true);
+}
+function closeCalendar(){const b=calBack;calBack=null;hideCal();calTarget=-1;setTimeout(()=>{if(b)select(b.i,b.k);else select(null)},reduce?0:350)}
+
+// ---- picking and hover
+const ray=new THREE.Raycaster(),mv=new THREE.Vector2();
+function pickAt(cx,cy,touch){
+ const b=cv.getBoundingClientRect();mv.set((cx-b.left)/b.width*2-1,-(cy-b.top)/b.height*2+1);ray.setFromCamera(mv,cam);
+ const h=ray.intersectObjects(pick,false)[0];if(h)return h.object.userData;
+ let best=null,bd=touch?34:16;
+ pick.forEach(o=>{o.getWorldPosition(tmp).project(cam);if(tmp.z>1)return;const d=Math.hypot((tmp.x+1)/2*b.width+b.left-cx,(1-tmp.y)/2*b.height+b.top-cy);if(d<bd){bd=d;best=o.userData}});
+ return best;
+}
+let hover=null,down=null;const hp={x:0,y:0,dirty:false};
+function setHover(u){
+ if(hover&&hover.lb)hover.lb.classList.remove('hov','peek');
+ hover=null;cv.style.cursor=u?'pointer':'';lbStamp++;
+ if(!u)return;
+ hover={p:u.p,s:u.s,lb:u.s==null?bodies[u.p].lb:bodies[u.p].sats[u.s].lb};hover.lb.classList.add('hov','peek');
+}
+cv.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now()};document.body.classList.add('touched')});
+cv.addEventListener('pointerup',e=>{
+ if(!down)return;const ok=Math.hypot(e.clientX-down.x,e.clientY-down.y)<7&&performance.now()-down.t<650;down=null;
+ if(!ok||(tw&&tw.lock))return;
+ const u=pickAt(e.clientX,e.clientY,e.pointerType!=='mouse');if(!u)return;
+ select(u.p,u.s);
+});
+cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||e.buttons)return;hp.x=e.clientX;hp.y=e.clientY;hp.dirty=true});
+cv.addEventListener('pointerleave',()=>{hp.dirty=false;setHover(null)});
+
+// ---- leader line from the panel to the selected planet or satellite
+const lead=document.getElementById('lead'),leadP=document.getElementById('leadP'),leadD=document.getElementById('leadD'),ret=document.getElementById('ret');
+function updateLead(pr){
+ if(!pr||sel===null||(tw&&tw.lock)){lead.classList.remove('on');return}
+ const pl=bodies[sel],sat=selAcc!==null?pl.sats[selAcc]:null,obj=sat?sat.m:pl.g;
+ obj.getWorldPosition(tmp);const dist=tmp.distanceTo(cam.position);tmp.project(cam);
+ if(tmp.z>1){lead.classList.remove('on');return}
+ const W=innerWidth,H=innerHeight,nar=W<=760,tx=(tmp.x+1)/2*W,ty=(1-tmp.y)/2*H;
+ const r=(sat?sat.rr*sat.m.scale.x:pl.rad*1.03)*ppu(dist)+(sat?9:5),rl=sat?Math.min(r,sat.rl*sat.m.scale.x*ppu(dist)+14):r;
+ const sx=nar?pr.left+pr.width/2:pr.left,sy=nar?pr.top:pr.top+36,ex0=nar?sx:sx-20,ey0=nar?sy-16:sy;
+ const dx=ex0-tx,dy=ey0-ty,dl=Math.hypot(dx,dy);
+ if(dl<rl+14||(nar?ty>pr.top-6:tx>pr.left-6)){lead.classList.remove('on');return}
+ const ex=tx+dx/dl*rl,ey=ty+dy/dl*rl;
+ leadP.setAttribute('d',`M${sx.toFixed(1)} ${sy.toFixed(1)}L${ex0.toFixed(1)} ${ey0.toFixed(1)}L${ex.toFixed(1)} ${ey.toFixed(1)}`);
+ leadD.setAttribute('cx',ex.toFixed(1));leadD.setAttribute('cy',ey.toFixed(1));
+ if(sat){ret.style.display='';ret.style.opacity=clamp((150-r)/70,0,1);ret.setAttribute('transform',`translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${r.toFixed(1)})`)}else ret.style.display='none';
+ lead.classList.add('on');
+}
+
+// where a label belongs on screen. Returns true when it should also be kept clear of the other labels
+function place(l){
+ const el=l.el;if(el.classList.contains('hide')&&!el.classList.contains('peek'))return false;
+ l.obj.getWorldPosition(tmp);const dist=tmp.distanceTo(cam.position);
+ let occ=false;
+ if(l.host){ // a satellite that is behind its own planet (or behind the sun): its name would float over the planet, so it fades out
+  tA.copy(tmp).sub(cam.position);const len=tA.length();tA.multiplyScalar(1/len);
+  l.host.g.getWorldPosition(tB).sub(cam.position);const t=tB.dot(tA);
+  occ=t>0&&t<len&&tB.lengthSq()-t*t<l.host.rad*l.host.rad*.92;
+ }
+ if(occ!==l.occ){l.occ=occ;el.classList.toggle('occ',occ)}
+ tmp.project(cam);
+ const vis=tmp.z<1&&Math.abs(tmp.x)<1.15&&Math.abs(tmp.y)<1.2;
+ if(vis!==l.vis){el.style.visibility=vis?'':'hidden';l.vis=vis}
+ if(!vis)return false;
+ l.x=(tmp.x+1)/2*innerWidth;l.y=(1-tmp.y)/2*innerHeight-l.rad*(l.obj.scale.x||1)*ppu(dist)-l.gap;
+ if(occ){el.style.transform=`translate3d(${l.x.toFixed(1)}px,${l.y.toFixed(1)}px,0) translate(-50%,-100%)`;return false}
+ return true;
+}
+// labels that would sit on top of each other step upward, smoothly, so every name stays readable
+function placeLabels(kf){
+ lbs.length=0;labels.forEach(l=>{if(place(l))lbs.push(l)});
+ for(let i=0;i<lbs.length;i++){
+  const l=lbs[i];if(l.stamp!==lbStamp){l.w=l.el.offsetWidth;l.h=l.el.offsetHeight;l.stamp=lbStamp}
+  let y=l.y;
+  for(let it=0;it<6;it++){let hit=null;
+   for(let j=0;j<i;j++){const q=lbs[j];if(Math.abs(q.x-l.x)<(q.w+l.w)/2+4&&y>q.ty-q.h-2&&y-l.h<q.ty+2){hit=q;break}}
+   if(!hit)break;y=hit.ty-hit.h-3}
+  l.ty=y;l.off+=(y-l.y-l.off)*kf(14);if(Math.abs(y-l.y-l.off)<.3)l.off=y-l.y;
+  l.el.style.transform=`translate3d(${l.x.toFixed(1)}px,${(l.y+l.off).toFixed(1)}px,0) translate(-50%,-100%)`;
+ }
+}
+
+function applyTilt(){sys.rotation.z=tilt;planets.forEach(p=>p.g.rotation.z=-tilt);nrm.set(-Math.sin(tilt),Math.cos(tilt),0)}
+function onResize(first){
+ const W=innerWidth,H=innerHeight,nar=W<=760;
+ R.setSize(W,H);cam.aspect=W/H;cam.updateProjectionMatrix();applySizes();lbStamp++;
+ const L=computeLayout();HOME.copy(L.home);homeOffY=L.offY;homeOffX=L.offX;
+ if(first===true){tilt=tiltT=L.tilt;lastW=W;lastH=H;lastNar=nar;return}
+ if(Math.abs(W-lastW)/lastW<.04&&Math.abs(H-lastH)/lastH<.04&&nar===lastNar)return;
+ lastW=W;lastH=H;lastNar=nar;tiltT=L.tilt;
+ // with a planet or a calendar open the orbit turns at once, so the camera flies straight to where things end up
+ if(sel!==null){tilt=tiltT;applyTilt()}
+ if(!calIsOpen&&!(tw&&tw.lock))fly();
+}
+addEventListener('resize',()=>onResize());
+onResize(true);
+applyTilt();
+render();
+cam.position.copy(HOME).multiplyScalar(reduce?1:2.2).addScaledVector(nrm,reduce?0:26);cam.lookAt(0,0,0);
+if(!reduce)flyCam(()=>HOME,()=>ORIGIN,2600);
+
+// ---- frame loop
+let last=performance.now(),ox=0,oy=0,orbitK=1;
+const dirv=new V3(),cW=new V3();
+function frame(now){
+ requestAnimationFrame(frame);
+ now=now||performance.now();const last0=last;
+ const dt=reduce?0:Math.min(.05,(now-last)/1000),rt=Math.min(.05,(now-last)/1000);last=now;T.value+=dt;const tt=T.value;
+ const kf=r=>reduce?1:1-Math.exp(-rt*r);
+ if(auto){fAvg+=(Math.min(.1,(now-last0)/1000)-fAvg)*.06;if(++fN>50){
+  if(fAvg>.03&&dpr>1.05){dpr=Math.max(1,dpr-.25);R.setPixelRatio(dpr);starMat.uniforms.px.value=dpr;fN=0}}}
+ if(Math.abs(tiltT-tilt)>1e-4){tilt+=(tiltT-tilt)*kf(5);if(Math.abs(tiltT-tilt)<1e-3)tilt=tiltT;applyTilt()}
+ orbitK+=((sel===null?1:0)-orbitK)*kf(3.5);
+ sun.rotation.y+=dt*.04;corona.quaternion.copy(cam.quaternion);sunGlow[0].scale.setScalar(46+Math.sin(tt*1.3)*1.6+5*bodies[0].hov);
+ sky.rotation.y+=dt*.003;belt.rotation.y+=dt*.012;
+ if(hp.dirty&&!tw){hp.dirty=false;setHover(pickAt(hp.x,hp.y,false))}
+ bodies.forEach((p,i)=>{
+  let ca=1,sa=0;
+  if(!p.sun){p.a+=dt*.06*orbitK;ca=Math.cos(p.a);sa=Math.sin(p.a);p.g.position.set(ca*ORBIT,0,sa*ORBIT);p.body.rotation.y+=dt*p.rot}
+  p.hov+=(((hover&&hover.p===i&&hover.s==null)?1:0)-p.hov)*kf(10);
+  p.selK+=((sel===i?1:0)-p.selK)*kf(5);
+  if(!p.sun){p.tiltG.scale.setScalar(1+.07*p.hov);p.halo.material.opacity=p.haloOp*(1+.9*Math.max(p.hov,p.selK))}
+  p.satK+=((sel===i?(selAcc!==null?0:.14):1)-p.satK)*kf(4);
+  p.g.getWorldPosition(cW);
+  if(p.rings)p.rings.uniforms.uCen.value.copy(cW);
+  p.orbits.forEach(ob=>{ob.a+=dt*ob.sp*p.satK;ob.hk=0});
+  p.sats.forEach((s,k)=>{
+   const a=s.ob.a+s.off,r=s.ob.r;s.m.position.set(Math.cos(a)*r,0,Math.sin(a)*r);
+   if(s.body)s.body.rotation.y+=dt*s.rot;else if(s.cc)s.m.rotation.y+=dt*.45;else s.m.lookAt(cW);
+   const on=(sel===i&&selAcc===k)?1:0,hv=(hover&&hover.p===i&&hover.s===k)?.6:0;
+   s.k+=(Math.max(on,hv)-s.k)*kf(8);s.m.scale.setScalar(SATS*p.ss*(1+s.gk*s.k));
+   if(s.ring){s.m.getWorldPosition(s.ring.uniforms.uCen.value);s.ring.uniforms.uR.value=s.rad*s.m.scale.x}
+   if(s.k>s.ob.hk)s.ob.hk=s.k;
+  });
+  p.orbits.forEach(ob=>{ob.lm.opacity=.14+.3*p.selK+.25*ob.hk});
+  if(p.sun)return;
+  const th=.2*clamp(cam.position.distanceTo(cW)/85,.3,1.25);
+  p.beam.position.set(ca*SUNR,0,sa*SUNR);p.beam.quaternion.setFromUnitVectors(UP,dirv.set(ca,0,sa));p.beam.scale.set(th,ORBIT-p.rad*1.12-SUNR,th);
+  p.bk+=((sel===null||sel===0?1:(sel===i?1.35:.3))-p.bk)*kf(4);p.bm.uniforms.k.value=p.bk;
+ });
+ ripples.forEach(r=>{if(!r.s.visible)return;r.t+=rt/.85;if(r.t>=1){r.s.visible=false;return}r.obj.getWorldPosition(r.s.position);const e=1-Math.pow(1-r.t,3);r.s.scale.setScalar(r.size*(.75+1.5*e));r.s.material.opacity=.75*(1-r.t)});
+ if(tw){
+  const k=Math.min(1,(now-tw.s)/tw.d),e=ease(k),p1=tw.pos(),t1=tw.tgt();
+  cam.position.lerpVectors(tw.p0,p1,e).addScaledVector(nrm,Math.sin(Math.PI*e)*Math.min(16,tw.p0.distanceTo(p1)*.16));
+  ctl.target.lerpVectors(tw.t0,t1,e);cam.lookAt(ctl.target);
+  if(k>=1){const d=tw.done;tw=null;d&&d()}
+ }else{
+  if(zoomT!==null){const off=tmp2.copy(cam.position).sub(ctl.target),d=off.length(),nd=d+(zoomT-d)*kf(10);cam.position.copy(ctl.target).addScaledVector(off,nd/d);if(Math.abs(zoomT-nd)<.02)zoomT=null}
+  ctl.update();
+ }
+ const nar=innerWidth<=760,open=shown&&!calIsOpen,pr=open?panel.getBoundingClientRect():null;
+ const atHome=sel===null&&!calIsOpen;let oxT=atHome?homeOffX:0,oyT=atHome?homeOffY:0;
+ if(pr){if(nar)oyT=(Math.min(pr.height,innerHeight*.9)-56)/2;else if(!mini)oxT=(pr.width+32)/2}
+ ox+=(oxT-ox)*kf(6);oy+=(oyT-oy)*kf(6);
+ if(Math.abs(ox)>.5||Math.abs(oy)>.5)cam.setViewOffset(innerWidth,innerHeight,ox,oy,innerWidth,innerHeight);else if(cam.view&&cam.view.enabled)cam.clearViewOffset();
+ R.render(S,cam);
+ placeLabels(kf);
+ updateLead(pr);
+}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{lbStamp++});
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
